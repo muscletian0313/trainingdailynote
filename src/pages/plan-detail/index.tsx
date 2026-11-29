@@ -1,5 +1,6 @@
 ﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿import React, { useMemo, useState } from 'react';
 import { View, Text, Image, Button } from '@tarojs/components';
+import { Input, Picker } from '@tarojs/components';
 import Taro, { useRouter, useShareAppMessage } from '@tarojs/taro';
 import dayjs from 'dayjs';
 import {
@@ -34,7 +35,7 @@ import {
   setLabels,
   supersetLetters
 } from '@/utils/workout';
-import { MUSCLE_ART } from '@/assets/muscles/art';
+import { muscleImageOf } from '@/utils/muscleImage';
 import type { PlanExercise, SessionExercise } from '@/types';
 import { usePageTheme } from '@/hooks/usePageTheme';
 import styles from './index.module.scss';
@@ -112,6 +113,7 @@ const PlanDetailPage: React.FC = () => {
   const shared = useMemo(() => (sharedRaw ? decodePlan(sharedRaw) : null), [sharedRaw]);
   const storePlan = usePlanStore((state) => state.plans.find((item) => item.id === planId));
   const addPlan = usePlanStore((state) => state.addPlan);
+  const updatePlan = usePlanStore((state) => state.updatePlan);
   const plan = useMemo(
     () =>
       shared
@@ -135,15 +137,52 @@ const PlanDetailPage: React.FC = () => {
 
   /** 顶部 Tab：动作安排 / 训练复盘。用户点过之后以用户的选择为准 */
   const [tabPick, setTabPick] = useState<'exercises' | 'report' | null>(null);
+  /** 计划名称就地编辑 */
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState('');
+  const nameCommitState = useMemo(() => ({ locked: false }), []);
 
-  /** 点最上方的部位 / 名称区域 → 直接进计划编辑页 */
-  const openPlanEdit = () => {
+  /** 主次训练部位包含多选，点击标签进入完整设置 */
+  const openPlanSettings = () => {
     if (!plan) return;
     if (shared) {
       showToast({ title: '先保存到我的计划才能修改', icon: 'none' });
       return;
     }
     navigateTo({ url: `/pages/plan-edit/index?id=${plan.id}` });
+  };
+
+  const beginNameEdit = () => {
+    if (!plan) return;
+    if (shared) {
+      showToast({ title: '先保存到我的计划才能修改', icon: 'none' });
+      return;
+    }
+    nameCommitState.locked = false;
+    setNameDraft(plan.name);
+    setEditingName(true);
+  };
+
+  const commitName = (value = nameDraft) => {
+    if (!plan || nameCommitState.locked) return;
+    nameCommitState.locked = true;
+    const trimmed = value.trim();
+    setEditingName(false);
+    if (!trimmed) {
+      setNameDraft(plan.name);
+      showToast({ title: '计划名称不能为空', icon: 'none' });
+      return;
+    }
+    if (trimmed !== plan.name) {
+      updatePlan({ ...plan, name: trimmed, updatedAt: Date.now() });
+      showToast({ title: '计划名称已更新', icon: 'none' });
+    }
+  };
+
+  const changeStartDate = (nextDate: string) => {
+    if (!plan || nextDate === plan.startDate) return;
+    updatePlan({ ...plan, startDate: nextDate, updatedAt: Date.now() });
+    showToast({ title: '开始日期已更新', icon: 'none' });
   };
 
   /** 分享给好友：计划被打包进路径参数，对方点开即可在详情页查看并保存 */
@@ -180,7 +219,8 @@ const PlanDetailPage: React.FC = () => {
       showToast({ title: '先保存到我的计划才能修改', icon: 'none' });
       return;
     }
-    navigateTo({ url: `/pages/plan-edit/index?id=${plan.id}&focusKey=${key}` });
+    const focus = plan.exercises.some((item) => item.key === key) ? `&focusKey=${key}` : '';
+    navigateTo({ url: `/pages/plan-edit/index?id=${plan.id}${focus}` });
   };
 
   /** 分享进来的计划：存一份到自己名下，并直接进编辑页改 */
@@ -281,28 +321,32 @@ const PlanDetailPage: React.FC = () => {
 
   /** 展示用部位：主训在最前，其后是次训 */
   const muscleTags = planMuscleTags(plan, 99);
-  const primary = muscleTags[0];
+  const primary = muscleTags[0] ?? 'other';
   const secondary = muscleTags.slice(1);
 
   return (
     <View className={classnames(styles.page, themeClass)}>
       <View className={styles.head}>
-        <View className={styles.headBody} onClick={openPlanEdit}>
+        <View className={styles.headBody}>
           <View className={styles.headNameRow}>
-            <Text className={styles.headName}>{displayPlanName(plan)}</Text>
-            {!shared ? (
-              <View
-                className={styles.headEditBtn}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  openPlanEdit();
-                }}
-              >
-                <Text className={styles.headEditBtnText}>编辑</Text>
-              </View>
-            ) : null}
+            {editingName ? (
+              <Input
+                className={styles.headNameInputInline}
+                value={nameDraft}
+                autoFocus
+                maxlength={16}
+                confirmType="done"
+                onInput={(event) => setNameDraft(event.detail.value)}
+                onBlur={() => commitName()}
+                onConfirm={(event) => commitName(event.detail.value)}
+              />
+            ) : (
+              <Text className={styles.headName} onClick={beginNameEdit}>
+                {displayPlanName(plan)}
+              </Text>
+            )}
           </View>
-          <View className={styles.headTags}>
+          <View className={styles.headTags} onClick={openPlanSettings}>
             <MuscleTag muscle={primary} solid />
             {secondary.map((muscle) => (
               <MuscleTag key={muscle} muscle={muscle} className={styles.headTag} />
@@ -311,14 +355,30 @@ const PlanDetailPage: React.FC = () => {
           <Text className={styles.headMeta}>
             {listExercises.length} 个动作 · 共 {totalSets} 组
           </Text>
-          {plan.startDate ? (
+          {plan.startDate && !shared ? (
+            <Picker
+              mode="date"
+              value={plan.startDate}
+              start="2020-01-01"
+              end="2035-12-31"
+              onChange={(event) => changeStartDate(event.detail.value)}
+            >
+              <Text className={styles.headDate}>
+                开始于 {dayjs(plan.startDate).format('YYYY年M月D日')}
+              </Text>
+            </Picker>
+          ) : plan.startDate ? (
             <Text className={styles.headDate}>
               开始于 {dayjs(plan.startDate).format('YYYY年M月D日')}
             </Text>
           ) : null}
         </View>
         <View className={styles.headSide}>
-          <Image className={styles.headArt} src={MUSCLE_ART[primary]} mode="aspectFit" />
+          <Image
+            className={styles.headArt}
+            src={muscleImageOf(primary) ?? ''}
+            mode="aspectFill"
+          />
         </View>
       </View>
 
@@ -381,7 +441,7 @@ const PlanDetailPage: React.FC = () => {
                   styles.item,
                   index !== listExercises.length - 1 && styles.itemBorder
                 )}
-                onClick={planRecord ? undefined : () => openExerciseEdit(item.key)}
+                onClick={() => openExerciseEdit(item.key)}
               >
                 <View className={styles.itemHead}>
                   <View className={styles.orderBadge}>
