@@ -34,6 +34,9 @@ const SetRow: React.FC<SetRowProps> = ({
   onEditEnd
 }) => {
   const bodyWeight = useProfileStore((state) => state.profile.weight ?? 0);
+  /** 只有辅助类的「−」放在输入框里（负号是数值的一部分）；
+      负重档的体重统一写在列标题上，行内只留额外负重，避免每行都挤一段「70+」 */
+  const hasSign = assist;
 
   /** 负重档填的是「额外负重」，其余填的是重量本身（辅助类是绝对值） */
   const toText = (item: WorkoutSet) => {
@@ -72,12 +75,10 @@ const SetRow: React.FC<SetRowProps> = ({
     >
       <Text className={classnames(styles.index, set.drop && styles.indexDrop)}>{label}</Text>
 
-      <View className={styles.weightField}>
-        {assist || addedMode ? (
-          <Text className={styles.sign}>
-            {assist ? '−' : bodyWeight > 0 ? `${bodyWeight}+` : '+'}
-          </Text>
-        ) : null}
+      <View
+        className={classnames(styles.weightField, hasSign && styles.weightFieldHasSign)}
+      >
+        {hasSign ? <Text className={styles.sign}>−</Text> : null}
         <Input
           className={styles.input}
           type="digit"

@@ -1,6 +1,6 @@
-﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿import React, { useMemo, useState } from 'react';
+﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿import React, { useMemo, useState } from 'react';
 import { View, Text, Image, Button } from '@tarojs/components';
-import { useRouter, useShareAppMessage } from '@tarojs/taro';
+import Taro, { useRouter, useShareAppMessage } from '@tarojs/taro';
 import dayjs from 'dayjs';
 import {
   DEFAULT_CARDIO_MIN,
@@ -10,7 +10,7 @@ import {
   treadmillDistanceKm
 } from '@/constants';
 import { formatSetWeight, withAlpha } from '@/utils/format';
-import { navigateBack, navigateTo, showModal, showToast, switchTab } from '@/utils/taro';
+import { navigateBack, navigateTo, showToast, switchTab } from '@/utils/taro';
 import { saveJSON, STORAGE_KEYS } from '@/utils/storage';
 import classnames from 'classnames';
 import { usePlanStore } from '@/store/usePlanStore';
@@ -28,7 +28,6 @@ import {
   feelMessage,
   feelScoreOutOf100,
   formatVolume,
-  isPlanFinished,
   isTimedExercise,
   planMuscleTags,
   sessionComparison,
@@ -132,19 +131,16 @@ const PlanDetailPage: React.FC = () => {
   const [sharedSaved, setSharedSaved] = useState(false);
   const active = useSessionStore((state) => state.active);
   const sessions = useSessionStore((state) => state.sessions);
-  const startSession = useSessionStore((state) => state.startSession);
-  const discardActive = useSessionStore((state) => state.discardActive);
   const profile = useProfileStore((state) => state.profile);
+
+  /** 顶部 Tab：动作安排 / 训练复盘。用户点过之后以用户的选择为准 */
+  const [tabPick, setTabPick] = useState<'exercises' | 'report' | null>(null);
 
   /** 点最上方的部位 / 名称区域 → 直接进计划编辑页 */
   const openPlanEdit = () => {
     if (!plan) return;
     if (shared) {
       showToast({ title: '先保存到我的计划才能修改', icon: 'none' });
-      return;
-    }
-    if (isPlanFinished(sessions, plan.id)) {
-      showToast({ title: '计划已完成，不能再修改', icon: 'none' });
       return;
     }
     navigateTo({ url: `/pages/plan-edit/index?id=${plan.id}` });
@@ -159,7 +155,7 @@ const PlanDetailPage: React.FC = () => {
     // 从分享链接点进来的，原样再转给下一个好友
     if (sharedRaw) {
       return {
-        title: shared ? `分享训练计划：${shared.name}` : '来练记，一起记录每次训练',
+        title: shared ? `分享训练计划：${shared.name}` : '来日训记，一起记录每次训练',
         path: `/pages/plan-detail/index?d=${sharedRaw}`
       };
     }
@@ -169,7 +165,7 @@ const PlanDetailPage: React.FC = () => {
     const record = plan ? sessions.find((item) => item.planId === plan.id) : undefined;
     const exercises = plan ? shareExercisesOf(plan, record) : [];
     return {
-      title: plan ? `分享训练计划：${plan.name}` : '来练记，一起记录每次训练',
+      title: plan ? `分享训练计划：${plan.name}` : '来日训记，一起记录每次训练',
       path:
         plan && exercises.length
           ? `/pages/plan-detail/index?d=${encodePlan({ ...plan, exercises })}`
@@ -177,38 +173,11 @@ const PlanDetailPage: React.FC = () => {
     };
   });
 
-  const startPlan = () => {
-    if (!plan) return;
-    const go = () => {
-      startSession({ plan });
-      navigateTo({ url: '/pages/session/index' });
-    };
-    if (active) {
-      showModal({
-        title: '提示',
-        content: '当前有进行中的训练，是否放弃并开始新的训练？',
-        confirmText: '确定放弃',
-        success: (res) => {
-          if (res.confirm) {
-            discardActive();
-            go();
-          }
-        }
-      });
-      return;
-    }
-    go();
-  };
-
   /** 点动作行 → 进计划编辑页并定位到该动作（点击就是要改计划） */
   const openExerciseEdit = (key: string) => {
     if (!plan) return;
     if (shared) {
       showToast({ title: '先保存到我的计划才能修改', icon: 'none' });
-      return;
-    }
-    if (isPlanFinished(sessions, plan.id)) {
-      showToast({ title: '计划已完成，不能再修改', icon: 'none' });
       return;
     }
     navigateTo({ url: `/pages/plan-edit/index?id=${plan.id}&focusKey=${key}` });
@@ -227,12 +196,12 @@ const PlanDetailPage: React.FC = () => {
   };
 
   /**
-   * 复制计划：带着原计划内容进编辑页（开始日期默认今天），
+   * 复制并新建：带着原计划内容直接进编辑页（开始日期默认今天），
    * 不直接落库：退出保存成草稿，点「保存计划」后才成为待完成计划。
    */
   const copyPlan = () => {
     if (!plan) return;
-    // 复制并保存后直接回计划页，并回到「展开顶部计划」
+    // 保存后回首页时展开顶部计划
     saveJSON(STORAGE_KEYS.planResetExpand, true);
     navigateTo({ url: `/pages/plan-edit/index?copyFrom=${plan.id}` });
   };
@@ -253,8 +222,6 @@ const PlanDetailPage: React.FC = () => {
     );
   }
 
-  /** 该计划是否已完成过：一个计划只允许完成一次，完成后仅可查看 */
-  const planFinished = isPlanFinished(sessions, plan.id);
   /** 该计划是不是当前正在进行的那场训练 */
   const planRunning = active?.planId === plan.id;
 
@@ -284,8 +251,15 @@ const PlanDetailPage: React.FC = () => {
 
   /** 要展示的系统评价分数 */
   const displayScore = planFeelScore;
-  /** 训练报告：计划详情最底部一直下拉就能看到这次实际练了什么 */
+  /** 训练复盘：有训练记录时在第二个 Tab 里展示 */
   const showReport = profile.noteEnabled && planRecord !== undefined;
+  /** 当前 Tab：有报告时默认落在「训练复盘」，用户切过之后以用户为准 */
+  const activeTab: 'exercises' | 'report' = showReport ? tabPick ?? 'report' : 'exercises';
+  /** 切 Tab 后回到页面顶部，避免从长列表切过去时停在中间 */
+  const pickTab = (next: 'exercises' | 'report') => {
+    setTabPick(next);
+    Taro.pageScrollTo({ scrollTop: 0, duration: 0 });
+  };
   /** 已经保存过的自我评价 */
   const savedNote = planRecord?.selfNote;
 
@@ -316,14 +290,16 @@ const PlanDetailPage: React.FC = () => {
         <View className={styles.headBody} onClick={openPlanEdit}>
           <View className={styles.headNameRow}>
             <Text className={styles.headName}>{displayPlanName(plan)}</Text>
-            {plan.exercises.length ? (
-              <Button
-                className={styles.shareBtn}
-                openType="share"
-                onClick={(event) => event.stopPropagation()}
+            {!shared ? (
+              <View
+                className={styles.headEditBtn}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  openPlanEdit();
+                }}
               >
-                <Text className={styles.shareBtnText}>分享</Text>
-              </Button>
+                <Text className={styles.headEditBtnText}>编辑</Text>
+              </View>
             ) : null}
           </View>
           <View className={styles.headTags}>
@@ -346,11 +322,45 @@ const PlanDetailPage: React.FC = () => {
         </View>
       </View>
 
-      <View className={styles.sectionHeader}>
-        <Text className={styles.sectionTitle}>动作安排</Text>
-      </View>
+      {/* 双 Tab：有训练记录时把「动作安排」和「训练复盘」分屏，报告不用再翻到底部 */}
+      {showReport ? (
+        <View className={styles.tabBar}>
+          <View
+            className={classnames(
+              styles.tabItem,
+              activeTab === 'exercises' && styles.tabItemOn
+            )}
+            onClick={() => pickTab('exercises')}
+          >
+            <Text
+              className={classnames(
+                styles.tabText,
+                activeTab === 'exercises' && styles.tabTextOn
+              )}
+            >
+              动作安排
+            </Text>
+          </View>
+          <View
+            className={classnames(styles.tabItem, activeTab === 'report' && styles.tabItemOn)}
+            onClick={() => pickTab('report')}
+          >
+            <Text
+              className={classnames(styles.tabText, activeTab === 'report' && styles.tabTextOn)}
+            >
+              训练复盘
+            </Text>
+          </View>
+        </View>
+      ) : null}
 
-      {listExercises.length ? (
+      {activeTab === 'exercises' ? (
+        <>
+          <View className={styles.sectionHeader}>
+            <Text className={styles.sectionTitle}>动作安排</Text>
+          </View>
+
+          {listExercises.length ? (
         <View className={styles.list}>
           {listExercises.map((item, index) => {
             const info = getExerciseById(item.exerciseId);
@@ -371,7 +381,7 @@ const PlanDetailPage: React.FC = () => {
                   styles.item,
                   index !== listExercises.length - 1 && styles.itemBorder
                 )}
-                onClick={() => openExerciseEdit(item.key)}
+                onClick={planRecord ? undefined : () => openExerciseEdit(item.key)}
               >
                 <View className={styles.itemHead}>
                   <View className={styles.orderBadge}>
@@ -397,6 +407,12 @@ const PlanDetailPage: React.FC = () => {
                             </Text>
                           ))}
                         </View>
+                      ) : null}
+                      {planRecord && info?.muscle !== 'cardio' ? (
+                        <Text className={styles.itemMetaText}>
+                          已完成 {item.sets.filter((set) => set.done).length}/
+                          {item.sets.length} 组
+                        </Text>
                       ) : null}
                       <Text className={styles.itemMetaText}>组间歇 {item.restSeconds}s</Text>
                     </View>
@@ -460,7 +476,11 @@ const PlanDetailPage: React.FC = () => {
                     item.sets.map((set, setIndex) => (
                       <View
                         key={set.id}
-                        className={classnames(styles.setRow, set.drop && styles.setRowDrop)}
+                        className={classnames(
+                          styles.setRow,
+                          set.drop && styles.setRowDrop,
+                          planRecord && !set.done && styles.setRowSkipped
+                        )}
                       >
                         <Text
                           className={classnames(
@@ -479,6 +499,9 @@ const PlanDetailPage: React.FC = () => {
                           <Text className={styles.setValue}>{set.reps || 0}</Text>
                           {timed ? <Text className={styles.setUnit}>秒</Text> : null}
                         </View>
+                        {planRecord && !set.done ? (
+                          <Text className={styles.skipTag}>未做</Text>
+                        ) : null}
                       </View>
                     ))
                   ) : (
@@ -500,12 +523,14 @@ const PlanDetailPage: React.FC = () => {
           />
         </View>
       )}
+        </>
+      ) : null}
 
-      {/* 训练报告：接在动作安排后面，一直下拉就能看到这次实际练的每一组 */}
-      {showReport && planRecord ? (
+      {/* 训练复盘：有训练记录时在第二个 Tab 里展示 */}
+      {activeTab === 'report' && showReport && planRecord ? (
         <>
           <View className={styles.sectionHeader}>
-            <Text className={styles.sectionTitle}>训练报告</Text>
+            <Text className={styles.sectionTitle}>本次训练</Text>
             <Text className={styles.sectionExtra}>
               {dayjs(planRecord.startedAt).format('M月D日 HH:mm')}
             </Text>
@@ -574,10 +599,17 @@ const PlanDetailPage: React.FC = () => {
                   className={classnames(styles.bottomBtn, styles.bottomBtnGhost)}
                   onClick={copyPlan}
                 >
-                  <Text className={styles.bottomBtnTextGhost}>复制计划</Text>
+                  <Text className={styles.bottomBtnTextGhost}>复制并新建</Text>
                 </View>
               ) : null}
-              {planFinished ? (
+              {planRunning ? (
+                <View
+                  className={classnames(styles.bottomBtn, styles.bottomBtnPrimary)}
+                  onClick={() => navigateTo({ url: '/pages/session/index?resume=1' })}
+                >
+                  <Text className={styles.bottomBtnTextPrimary}>继续训练</Text>
+                </View>
+              ) : (
                 <Button
                   className={classnames(
                     styles.bottomBtn,
@@ -586,28 +618,8 @@ const PlanDetailPage: React.FC = () => {
                   )}
                   openType="share"
                 >
-                  <Text className={styles.bottomBtnTextPrimary}>分享计划</Text>
+                  <Text className={styles.bottomBtnTextPrimary}>分享</Text>
                 </Button>
-              ) : planRunning ? (
-                <View
-                  className={classnames(styles.bottomBtn, styles.bottomBtnPrimary)}
-                  onClick={() => navigateTo({ url: '/pages/session/index' })}
-                >
-                  <Text className={styles.bottomBtnTextPrimary}>继续训练</Text>
-                </View>
-              ) : (
-                <View
-                  className={classnames(styles.bottomBtn, styles.bottomBtnPrimary)}
-                  onClick={() => {
-                    if (!plan.exercises.length) {
-                      showToast({ title: '请先为计划添加动作', icon: 'none' });
-                      return;
-                    }
-                    startPlan();
-                  }}
-                >
-                  <Text className={styles.bottomBtnTextPrimary}>开始训练</Text>
-                </View>
               )}
             </>
           )}

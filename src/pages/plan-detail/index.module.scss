@@ -66,6 +66,21 @@
   @include text-ellipsis;
 }
 
+.headEditBtn {
+  flex-shrink: 0;
+  margin-left: $spacing-xs;
+  padding: 6rpx 14rpx;
+  border-radius: 999rpx;
+  border: 2rpx solid rgba(255, 107, 44, 0.55);
+  background: rgba(255, 107, 44, 0.12);
+}
+
+.headEditBtnText {
+  font-size: $font-size-xs;
+  font-weight: 700;
+  color: $color-primary;
+}
+
 /* 训练部位标签：实心为主训，浅色为次训 */
 .headTags {
   display: flex;
@@ -105,34 +120,36 @@
   color: $color-text-secondary;
 }
 
-/* 分享：微信原生 button，只当分享触发器用，默认样式全部清掉 */
-.shareBtn {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: auto;
-  height: 56rpx;
-  margin: 0 0 0 $spacing-sm;
-  padding: 0 20rpx;
-  border: none;
-  border-radius: $radius-xs;
-  background: rgba(255, 107, 44, 0.16);
-  transition: all $transition-fast;
-
-  &:active {
-    background: rgba(255, 107, 44, 0.3);
-  }
-
-  &::after {
-    border: none;
-  }
+/* 顶部双 Tab：动作安排 / 训练报告 */
+.tabBar {
+  display: flex;
+  margin-top: $spacing-md;
+  padding: $spacing-xs;
+  border: $border-hard solid $color-border;
+  border-radius: $radius-lg;
+  background: $color-bg-hover;
+  box-shadow: $shadow-hard-card;
 }
 
-.shareBtnText {
-  font-size: $font-size-xs;
-  font-weight: $font-weight-medium;
-  color: $color-primary;
+.tabItem {
+  flex: 1;
+  height: 72rpx;
+  border-radius: $radius-md;
+  @include flex-center;
+}
+
+.tabItemOn {
+  background: $color-primary;
+}
+
+.tabText {
+  font-size: $font-size-sm;
+  font-weight: 700;
+  color: $color-text-tertiary;
+}
+
+.tabTextOn {
+  color: $color-text-inverse;
 }
 
 .headNameInput {
@@ -399,10 +416,26 @@
   }
 }
 
-/* 递减组：整行缩到 90% 并右对齐，一眼区分主组 / 递减组 */
+/* 递减组：整行略收窄并右对齐，一眼区分主组 / 递减组 */
 .setRowDrop {
-  width: 90%;
+  width: 96%;
   margin-left: auto;
+}
+
+/* 未完成的组：和训练报告（SessionExerciseReview）保持一致的淡化处理 */
+.setRowSkipped {
+  opacity: 0.45;
+}
+
+.skipTag {
+  flex-shrink: 0;
+  margin-left: 8rpx;
+  padding: 0 10rpx;
+  border-radius: $radius-sm;
+  background: $color-surface-soft;
+  font-size: 19rpx;
+  line-height: 30rpx;
+  color: $color-text-tertiary;
 }
 
 .setIndex {
@@ -421,6 +454,7 @@
 
 .setWeightField,
 .setRepsField {
+  position: relative;
   height: 76rpx;
   border-radius: $radius-sm;
   background: $color-bg-input;
@@ -435,10 +469,20 @@
   flex: 1;
   min-width: 0;
   margin-left: 12rpx;
+  /* 右侧固定留给 kg 单位，递减组 17.5 这类带小数的重量也能完整显示 */
+  padding-right: 52rpx;
 }
 
+/* 重量单位贴右固定，不参与挤压数字 */
+.setWeightField .setUnit {
+  position: absolute;
+  right: 12rpx;
+  margin-left: 0;
+}
+
+/* 次数框：按两位数即可，把宽度让给重量 */
 .setRepsField {
-  width: 140rpx;
+  width: 120rpx;
   flex-shrink: 0;
   margin-left: 12rpx;
 }
@@ -459,9 +503,9 @@
 }
 
 .setTimes {
-  width: 36rpx;
+  width: 28rpx;
   flex-shrink: 0;
-  margin-left: 12rpx;
+  margin-left: 8rpx;
   text-align: center;
   font-size: $font-size-sm;
   color: $color-text-tertiary;

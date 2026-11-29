@@ -6,13 +6,16 @@ import { loadJSON, saveJSON, removeKey, STORAGE_KEYS } from '@/utils/storage';
 
 export const DEFAULT_PROFILE: UserProfile = {
   nickname: '健身新人',
-  avatar: '💪',
+  /** 默认用问卷里的男生头像，和性别选择保持一致，不再用 emoji */
+  avatar: GENDER_AVATAR.male,
   defaultRest: DEFAULT_REST,
   restEnabled: true,
   restSoundId: 'bell',
+  restVolume: 1,
   restVibrate: false,
   noteEnabled: true,
-  feelNotePromptEnabled: true
+  feelNotePromptEnabled: true,
+  historyPlanPromptEnabled: true
 };
 
 /**
@@ -30,8 +33,10 @@ function loadProfile(): UserProfile {
   if (levelNickname && profile.nickname === DEFAULT_PROFILE.nickname) {
     patch.nickname = levelNickname;
   }
-  if (profile.gender && profile.avatar === DEFAULT_PROFILE.avatar) {
-    patch.avatar = GENDER_AVATAR[profile.gender];
+  // 早期版本的 emoji 头像统一换成问卷里的性别头像，形象更统一
+  const isImageAvatar = profile.avatar.startsWith('data:') || profile.avatar.startsWith('http');
+  if (!isImageAvatar) {
+    patch.avatar = GENDER_AVATAR[profile.gender ?? 'male'];
   }
 
   return Object.keys(patch).length ? { ...profile, ...patch } : profile;

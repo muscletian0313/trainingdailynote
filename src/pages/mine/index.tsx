@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import Taro from '@tarojs/taro';
 import dayjs from 'dayjs';
-import { View, Text, Image, Input, Switch, ScrollView } from '@tarojs/components';
+import { View, Text, Image, Input, Switch, ScrollView, Slider } from '@tarojs/components';
 import { navigateTo, playSound, showActionSheet, showModal, showToast } from '@/utils/taro';
 import classnames from 'classnames';
 import { REST_OPTIONS, REST_SOUNDS, REST_SOUND_OFF, restSoundSrc } from '@/constants';
@@ -27,12 +27,17 @@ import {
   listCloudBackups,
   uploadCloudBackup
 } from '@/utils/cloudBackup';
+import { GENDER_AVATAR } from '@/assets/avatars';
 import ScrollLock from '@/components/ScrollLock';
 import { clearDemoImageCache } from '@/utils/exerciseImages';
 import { usePageTheme } from '@/hooks/usePageTheme';
 import styles from './index.module.scss';
 
-const AVATARS = ['🏋️', '💪', '🔥', '🥇', '⚡', '🐯'];
+/** 头像只用问卷里的男女两张图，和引导页形象一致 */
+const AVATARS: { label: string; value: string }[] = [
+  { label: '男生头像', value: GENDER_AVATAR.male },
+  { label: '女生头像', value: GENDER_AVATAR.female }
+];
 
 /** 只做两套：橙黑（深色）/ 橙白（浅色） */
 const THEMES: { key: ThemeMode; label: string; sheet: string }[] = [
@@ -87,8 +92,11 @@ const MinePage: React.FC = () => {
 
   const handleAvatar = () => {
     showActionSheet({
-      itemList: AVATARS,
-      success: (res) => updateProfile({ avatar: AVATARS[res.tapIndex] })
+      itemList: AVATARS.map((item) => item.label),
+      success: (res) => {
+        const picked = AVATARS[res.tapIndex];
+        if (picked) updateProfile({ avatar: picked.value });
+      }
     });
   };
 
@@ -106,11 +114,11 @@ const MinePage: React.FC = () => {
   /** 组间歇提示音选择弹层 */
   const [soundSheet, setSoundSheet] = useState(false);
 
-  /** 选中并试听：点一下即生效 */
+  /** 选中并试听：点一下即生效，音量按用户设置的来 */
   const pickRestSound = (id: string) => {
     updateProfile({ restSoundId: id });
     const src = restSoundSrc(id);
-    if (src) playSound(src);
+    if (src) playSound(src, profile.restVolume);
   };
 
   const restSoundLabel =
@@ -365,6 +373,28 @@ const MinePage: React.FC = () => {
             <Text className={styles.rowArrow}>›</Text>
           </View>
         </View>
+        <View className={classnames(styles.row, styles.rowStack, styles.rowBorder)}>
+          <View className={styles.rowStackHead}>
+            <View>
+              <Text className={styles.rowLabel}>提示音音量</Text>
+              <Text className={styles.rowSub}>静音模式下仍然不发声</Text>
+            </View>
+            <Text className={styles.rowValueText}>
+              {Math.round(profile.restVolume * 100)}%
+            </Text>
+          </View>
+          <Slider
+            className={styles.volumeSlider}
+            min={20}
+            max={100}
+            step={10}
+            value={Math.round(profile.restVolume * 100)}
+            activeColor="#ff6b2c"
+            backgroundColor="rgba(150,150,150,0.35)"
+            blockSize={18}
+            onChange={(event) => updateProfile({ restVolume: event.detail.value / 100 })}
+          />
+        </View>
         <View className={classnames(styles.row, styles.rowBorder)}>
           <View>
             <Text className={styles.rowLabel}>到点震动</Text>
@@ -380,8 +410,8 @@ const MinePage: React.FC = () => {
         </View>
         <View className={styles.row}>
           <View>
-            <Text className={styles.rowLabel}>训练报告</Text>
-            <Text className={styles.rowSub}>计划详情页底部展示本次训练报告</Text>
+            <Text className={styles.rowLabel}>训练复盘</Text>
+            <Text className={styles.rowSub}>计划详情页底部展示本次训练复盘</Text>
           </View>
           <View className={styles.rowValue}>
             <Switch
@@ -462,7 +492,7 @@ const MinePage: React.FC = () => {
       </View>
 
       <View className={styles.about}>
-        <Text className={styles.aboutText}>练记 FitLog · v{appVersion()}</Text>
+        <Text className={styles.aboutText}>日训记 · v{appVersion()}</Text>
         <Text className={styles.aboutText}>数据默认只存本机；云端备份仅存进你自己的云空间</Text>
         <Text className={styles.aboutText}>食物图片来自 Pixabay（可免费商用）</Text>
         <Text

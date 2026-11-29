@@ -55,11 +55,15 @@
 }
 
 .searchWrap {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
   margin-top: $spacing-md;
   flex-shrink: 0;
 }
 
 .search {
+  flex: 1;
   height: 76rpx;
   padding: 0 $spacing-md;
   border-radius: $radius-button;
@@ -67,6 +71,29 @@
   background: $color-bg-input;
   font-size: $font-size-md;
   color: $color-text-primary;
+}
+
+.scanBtn {
+  flex-shrink: 0;
+  height: 76rpx;
+  padding: 0 $spacing-md;
+  border-radius: $radius-button;
+  background: $color-primary;
+  @include flex-center;
+
+  &:active {
+    opacity: 0.85;
+  }
+}
+
+.scanBtnDisabled {
+  opacity: 0.6;
+}
+
+.scanBtnText {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-inverse;
 }
 
 /* 快捷操作 */

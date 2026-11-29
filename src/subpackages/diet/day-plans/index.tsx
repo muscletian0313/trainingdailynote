@@ -11,7 +11,7 @@ import { navigateBack, navigateTo, showModal, showToast } from '@/utils/taro';
 import MuscleTag from '@/components/MuscleTag';
 import EmptyState from '@/components/EmptyState';
 import {
-  estimateCaloriesBurned,
+  sessionDisplayCalories,
   isCardioPlan,
   isPlanFinished,
   planMuscleTags,
@@ -109,10 +109,11 @@ const DayPlansPage: React.FC = () => {
             const cardioOnly = isCardioPlan(plan.exercises);
             const cardioMin = sessionCardioMin(session);
             const cardioKm = sessionCardioDistanceKm(session);
-            const burnFilled = session.calories && session.calories > 0 ? session.calories : null;
-            const burnKcal =
-              burnFilled ??
-              (estimateCaloriesBurned(session, profile.weight ?? 0, profile.gender) || null);
+            const burn = sessionDisplayCalories(
+              session,
+              profile.weight ?? 0,
+              profile.gender
+            );
 
             return (
               <View
@@ -220,12 +221,12 @@ const DayPlansPage: React.FC = () => {
                     <View className={homeStyles.statDivider} />
                     <View className={homeStyles.statItem}>
                       <Text className={homeStyles.statValue}>
-                        {burnKcal ? (
+                        {burn.value !== null ? (
                           <>
-                            {burnFilled ? null : (
+                            {burn.estimated ? (
                               <Text className={homeStyles.statEstimate}>≈</Text>
-                            )}
-                            {burnKcal}
+                            ) : null}
+                            {burn.value}
                             <Text className={homeStyles.statUnit}>kcal</Text>
                           </>
                         ) : (

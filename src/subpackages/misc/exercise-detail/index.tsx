@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Image } from '@tarojs/components';
 import classnames from 'classnames';
-import { useDidShow, useRouter } from '@tarojs/taro';
+import Taro, { useDidShow, useRouter } from '@tarojs/taro';
 import dayjs from 'dayjs';
 import type { ExerciseVariants, SessionExercise, WorkoutSet } from '@/types';
 import { useSessionStore } from '@/store/useSessionStore';
@@ -9,7 +9,14 @@ import { getExerciseById } from '@/store/useExerciseStore';
 import { getExerciseDemo } from '@/data/exerciseDemos';
 import { EXERCISE_CUES } from '@/data/exerciseCues';
 import { resolveDemoImage } from '@/utils/exerciseImages';
-import { exerciseVolume, isTimedExercise, variantFingerprint } from '@/utils/workout';
+import {
+  EXERCISE_HISTORY_COPY_EVENT,
+  type ExerciseHistoryCopyPayload,
+  exerciseVolume,
+  isTimedExercise,
+  variantFingerprint
+} from '@/utils/workout';
+import type { ExerciseHistoryRecord } from '@/components/ExerciseHistorySheet';
 import {
   formatSetWeight,
   formatVolume,
@@ -18,7 +25,7 @@ import {
   withAlpha
 } from '@/utils/format';
 import { getFeelOption } from '@/constants';
-import { navigateBack, setNavigationBarTitle } from '@/utils/taro';
+import { navigateBack, setNavigationBarTitle, showModal } from '@/utils/taro';
 import MuscleTag from '@/components/MuscleTag';
 import { usePageTheme } from '@/hooks/usePageTheme';
 import styles from './index.module.scss';
@@ -33,6 +40,8 @@ interface HistoryRecord {
   volume: number;
   /** 具体做组内容 */
   sets: string[];
+  /** 复制时交还原页面的完整历史数据 */
+  source: ExerciseHistoryRecord;
   /** 练完后的感觉（有记录才显示） */
   feel?: { emoji: string; label: string; color: string };
 }
@@ -61,6 +70,10 @@ const ExerciseDetailPage: React.FC = () => {
   const themeClass = usePageTheme();
   const router = useRouter();
   const exerciseId = router.params?.id || '';
+  /** 有计划 / 训练中的目标动作时，历史卡片才允许复制回填 */
+  const copyFrom = router.params?.from;
+  const copyTargetKey = router.params?.target || '';
+  const targetSetCount = Math.max(0, Number(router.params?.count ?? 0) || 0);
   /**
    * 从训练页 / 编辑计划页进来时会带 vk + eq：
    * vk = 标签指纹（'-' 表示没有任何标签），eq = 器械名（'-' 表示没填）。
@@ -141,6 +154,10 @@ const ExerciseDetailPage: React.FC = () => {
 
   const timed = isTimedExercise(exerciseId);
   const cardio = exercise?.muscle === 'cardio';
+  const canCopy =
+    !cardio &&
+    !!copyTargetKey &&
+    (copyFrom === 'plan' || copyFrom === 'session');
 
   const records = useMemo<HistoryRecord[]>(() => {
     const ordered = [...sessions].sort(
@@ -173,6 +190,7 @@ const ExerciseDetailPage: React.FC = () => {
         date: `${dayjs(stamp).format('M月D日, YYYY年')}, ${weekdayLabel(stamp)}`,
         volume: exerciseVolume(item),
         sets: shown.map((set) => setText(set, timed, cardio)),
+        source: { session, exercise: item },
         feel: feelOption
           ? { emoji: feelOption.emoji, label: feelOption.label, color: feelOption.color }
           : undefined
@@ -180,6 +198,31 @@ const ExerciseDetailPage: React.FC = () => {
     });
     return list;
   }, [sessions, exerciseId, strictMatch, wantVariants, wantEquipment, timed, cardio]);
+
+  /** 选定某次历史后，交回原页面执行覆盖与撤回 */
+  const copyRecord = (record: HistoryRecord) => {
+    if (!canCopy || (copyFrom !== 'plan' && copyFrom !== 'session')) return;
+    const stamp = record.source.session.endedAt ?? record.source.session.startedAt;
+    const exerciseName = exercise?.name ?? '该动作';
+    showModal({
+      title: `沿用${dayjs(stamp).format('M月D日')}的安排？`,
+      content: targetSetCount
+        ? `将覆盖当前「${exerciseName}」的 ${targetSetCount} 组安排，其他动作不受影响。`
+        : `将这次安排回填到当前「${exerciseName}」，其他动作不受影响。`,
+      confirmText: '复制',
+      confirmColor: '#ff6b2c',
+      success: ({ confirm }) => {
+        if (!confirm) return;
+        const payload: ExerciseHistoryCopyPayload = {
+          target: copyFrom,
+          targetKey: copyTargetKey,
+          record: record.source
+        };
+        Taro.eventCenter.trigger(EXERCISE_HISTORY_COPY_EVENT, payload);
+        navigateBack();
+      }
+    });
+  };
 
   return (
     <View className={classnames(styles.page, themeClass)}>
@@ -287,6 +330,12 @@ const ExerciseDetailPage: React.FC = () => {
                 <Text className={styles.volumeLabel}>容量</Text>
                 <Text className={styles.volumeValue}>{formatVolume(record.volume)} kg</Text>
                 <Text className={styles.setCount}>{record.sets.length} 组</Text>
+                {canCopy ? (
+                  <View className={styles.recordCopy} onClick={() => copyRecord(record)}>
+                    <Text className={styles.recordCopyIcon}>⧉</Text>
+                    <Text className={styles.recordCopyText}>复制</Text>
+                  </View>
+                ) : null}
               </View>
               <View className={styles.sets}>
                 {record.sets.map((text, index) => (

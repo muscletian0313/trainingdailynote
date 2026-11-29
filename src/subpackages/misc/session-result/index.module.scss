@@ -262,6 +262,16 @@
   color: $color-text-tertiary;
 }
 
+/* 用户已填的实际值标签，跟在预估后面补充展示 */
+.burnShowTag {
+  font-size: $font-size-xs;
+  padding: 2rpx 10rpx;
+  border-radius: 20rpx;
+  background: rgba(255, 107, 44, 0.12);
+  color: $color-warning;
+  font-weight: $font-weight-normal;
+}
+
 .burnEdit {
   flex-shrink: 0;
   padding-left: $spacing-sm;

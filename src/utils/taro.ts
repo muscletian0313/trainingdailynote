@@ -61,13 +61,15 @@ export function setNavigationBarTitle(options: NavigationBarTitleOption): void {
 /**
  * 播放本地提示音（例如组间歇结束），只响一声。
  * 每次都用独立实例并在播完后销毁，避免复用实例时被循环播放。
- * @param src 包内绝对路径，例如 /assets/audio/rest-end.wav
+ * @param src 包内绝对路径，例如 /assets/audio/rest-beep.mp3
+ * @param volume 相对音量 0~1，实际响度还会叠加系统音量
  */
-export function playSound(src: string): void {
+export function playSound(src: string, volume = 1): void {
   try {
     const context = Taro.createInnerAudioContext();
     context.loop = false;
-    context.volume = 1;
+    // 不设置 obeyMuteSwitch：保持系统静音键优先，静音模式不发声
+    context.volume = Math.min(1, Math.max(0, volume));
     context.src = src;
     const release = () => {
       context.offEnded(release);

@@ -1,8 +1,8 @@
 {
-  "name": "taro_template",
-  "version": "1.0.252",
+  "name": "rixunji",
+  "version": "1.0.364",
   "private": true,
-  "description": "taro_template",
+  "description": "日训记 - 力量训练记录小程序",
   "templateInfo": {
     "name": "react",
     "typescript": true,

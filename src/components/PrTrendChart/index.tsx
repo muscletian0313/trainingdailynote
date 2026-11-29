@@ -32,6 +32,8 @@ const PrTrendChart: React.FC<PrTrendChartProps> = ({ name, points, onPickPoint }
   const theme = useThemeStore((state) => state.theme);
   const canvasId = useRef(`pr${Math.random().toString(36).slice(2, 9)}`);
   const [boxWidth, setBoxWidth] = useState(0);
+  /** 微信端的原生 canvas：拿到后缓存，切动作时直接重绘，不用再异步查节点 */
+  const wxCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   /** 量一次画布宽度；首帧可能还没排版完成，隔一帧再补测一次 */
   useEffect(() => {
@@ -90,13 +92,24 @@ const PrTrendChart: React.FC<PrTrendChartProps> = ({ name, points, onPickPoint }
       return;
     }
 
+    /** 已缓存过节点：切动作时同步重绘，避免异步回调带来的空帧 */
+    const cached = wxCanvasRef.current;
+    if (cached) {
+      const ctx = cached.getContext('2d');
+      if (ctx) paint(cached, ctx);
+      return;
+    }
+
     Taro.createSelectorQuery()
       .select(`#${canvasId.current}`)
       .fields({ node: true, size: true })
       .exec((res) => {
         const canvas = res?.[0]?.node as HTMLCanvasElement | undefined;
         const ctx = canvas?.getContext('2d');
-        if (canvas && ctx) paint(canvas, ctx);
+        if (canvas && ctx) {
+          wxCanvasRef.current = canvas;
+          paint(canvas, ctx);
+        }
       });
   }, [boxWidth, points, theme]);
 

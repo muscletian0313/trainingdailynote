@@ -31,6 +31,20 @@
   color: $color-text-tertiary;
 }
 
+.finishedBar {
+  margin-top: $spacing-md;
+  padding: $spacing-md $spacing-lg;
+  border-radius: $radius-md;
+  border: $border-hard solid $color-border;
+  background: $color-bg-hover;
+}
+
+.finishedBarText {
+  font-size: $font-size-sm;
+  line-height: 1.6;
+  color: $color-text-secondary;
+}
+
 .card {
   margin-top: $spacing-md;
   padding: $spacing-lg;
@@ -187,6 +201,53 @@
   padding: $spacing-md $spacing-lg;
 }
 
+/* 长按拖动中：高亮边框 + 抬起阴影，和让位卡区分开 */
+.exerciseCardDragging {
+  background: $color-bg-hover;
+  opacity: 0.97;
+}
+
+/* 排序模式提示条 */
+.moveBar {
+  position: fixed;
+  top: 16rpx;
+  left: 24rpx;
+  right: 24rpx;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: $spacing-md $spacing-lg;
+  border-radius: $radius-lg;
+  border: 2rpx solid rgba(255, 107, 44, 0.45);
+  background: $color-bg-elevated;
+  box-shadow: 0 12rpx 30rpx rgba(0, 0, 0, 0.35);
+}
+
+.moveBarText {
+  font-size: $font-size-sm;
+  color: $color-warning;
+  font-weight: $font-weight-medium;
+}
+
+.moveBarDone {
+  padding: 6rpx 24rpx;
+  border-radius: $radius-sm;
+  background: $color-warning;
+}
+
+.moveBarDoneText {
+  font-size: $font-size-sm;
+  color: #fff;
+  font-weight: $font-weight-medium;
+}
+
+/* 「···」长按进入拖动时给点反馈 */
+.iconBtnDragging {
+  border-color: $color-warning;
+  background: rgba(255, 107, 44, 0.18);
+}
+
 .exerciseHeader {
   display: flex;
   align-items: flex-start;
@@ -206,7 +267,9 @@
 
 /* 动作名（含器械名称）不省略，太长就换行；行高和右侧部位名牌一致 */
 .exerciseName {
-  flex: 1;
+  /* 只有文字本身可点：不再拉满整行，右侧空白点不到编辑 */
+  align-self: flex-start;
+  max-width: 100%;
   min-width: 0;
   font-size: $font-size-md;
   font-weight: 800;
@@ -222,7 +285,7 @@
   align-items: flex-end;
   align-self: flex-start;
   flex-shrink: 0;
-  margin-left: $spacing-xs;
+  margin-left: auto;
 }
 
 /* 训练部位：和第一行同高，跟变式标签一样大的方框 */
@@ -245,8 +308,13 @@
 }
 
 .exerciseMeta {
-  flex: 1;
+  /* 只包住标签本身：标签右侧的空白不再算点击区，避免误点打开编辑 */
+  flex: 0 1 auto;
   min-width: 0;
+  display: flex;
+  align-items: center;
+  min-height: 52rpx;
+  padding: 8rpx 0 2rpx;
 }
 
 .exerciseTags {
@@ -336,6 +404,48 @@
   letter-spacing: 0;
   color: $color-text-primary;
   line-height: 1;
+}
+
+/* 单动作历史复制入口：与「⋯」并排，但用橙色描边区分 */
+.historyBtn {
+  border-color: rgba(255, 107, 44, 0.45);
+  background: rgba(255, 107, 44, 0.08);
+
+  &:active {
+    background: rgba(255, 107, 44, 0.16);
+  }
+}
+
+.historyBtnText {
+  font-size: 30rpx;
+  letter-spacing: 0;
+  color: $color-primary;
+}
+
+.copyAppliedBar {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  margin-top: $spacing-sm;
+  padding: 12rpx $spacing-md;
+  border-radius: $radius-sm;
+  border: 2rpx solid rgba(52, 211, 153, 0.3);
+  background: rgba(52, 211, 153, 0.1);
+}
+
+.copyAppliedText {
+  flex: 1;
+  min-width: 0;
+  font-size: $font-size-xs;
+  color: $color-success;
+  @include text-ellipsis;
+}
+
+.copyUndo {
+  flex-shrink: 0;
+  font-size: $font-size-xs;
+  color: $color-success;
+  text-decoration: underline;
 }
 
 .configRow {
@@ -575,10 +685,11 @@
 .applyCard {
   display: flex;
   align-items: center;
-  gap: $spacing-sm;
-  margin: 12rpx 144rpx 0 116rpx;
-  padding: 10rpx 16rpx;
-  border-radius: $radius-sm;
+  gap: 12rpx;
+  /* 贴着组行的输入区铺开：左边对齐重量列，右边只留一点，不再是被挤窄的小条 */
+  margin: 10rpx 16rpx 0 116rpx;
+  padding: 8rpx 10rpx 8rpx 20rpx;
+  border-radius: 12rpx;
   background: $color-bg-input;
   border: 2rpx solid $color-border;
 }
@@ -593,10 +704,10 @@
 }
 
 .applyOk {
-  width: 44rpx;
-  height: 44rpx;
+  width: 96rpx;
+  height: 64rpx;
   flex-shrink: 0;
-  border-radius: $radius-round;
+  border-radius: 12rpx;
   background: $color-success;
   @include flex-center;
 
@@ -613,10 +724,10 @@
 }
 
 .applyNo {
-  width: 44rpx;
-  height: 44rpx;
+  width: 96rpx;
+  height: 64rpx;
   flex-shrink: 0;
-  border-radius: $radius-round;
+  border-radius: 12rpx;
   background: $color-error;
   @include flex-center;
 
@@ -785,7 +896,7 @@
 
 /* 递减组：整行缩到 90% 并右对齐，一眼区分主组 / 递减组 */
 .setRowDrop {
-  width: 90%;
+  width: 96%;
   margin-left: auto;
 }
 
@@ -820,21 +931,39 @@
   flex: 1;
   min-width: 0;
   margin-left: 12rpx;
+  /* 右侧固定留给 kg 单位，递减组 17.5 这类带小数的重量也能完整显示 */
+  padding-right: 52rpx;
 }
 
-/* 辅助类动作的负号前缀（器械辅助引体向上） */
-.setSign {
+/* 重量单位贴右固定，不参与挤压数字 */
+.setWeightField .setUnit {
   position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: $font-size-lg;
-  font-weight: $font-weight-semibold;
-  color: $color-text-secondary;
+  right: 12rpx;
+  margin-left: 0;
 }
 
+/* 辅助类动作（器械辅助引体向上）：负号靠左，数字紧贴负号，kg 仍固定右侧 */
+.setWeightFieldHasSign {
+  .setSign {
+    flex-shrink: 0;
+    margin-right: 4rpx;
+    font-size: 24rpx;
+    font-weight: $font-weight-semibold;
+    line-height: 1;
+    color: $color-text-tertiary;
+  }
+
+  .setInput {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    text-align: left;
+  }
+}
+
+/* 次数框：按两位数即可，把宽度让给重量 */
 .setRepsField {
-  width: 140rpx;
+  width: 120rpx;
   flex-shrink: 0;
   margin-left: 12rpx;
 }
@@ -857,9 +986,9 @@
 }
 
 .setTimes {
-  width: 36rpx;
+  width: 28rpx;
   flex-shrink: 0;
-  margin-left: 12rpx;
+  margin-left: 8rpx;
   text-align: center;
   font-size: $font-size-sm;
   color: $color-text-tertiary;
@@ -1109,4 +1238,192 @@
   font-size: $font-size-md;
   font-weight: $font-weight-semibold;
   color: $color-text-inverse;
+}
+
+/* ============ 历史计划推荐（新建计划选完主训部位） ============ */
+.history {
+  margin-top: $spacing-md;
+}
+
+.historyHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.historyTitle {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-secondary;
+}
+
+.historyCard {
+  position: relative;
+  overflow: hidden;
+  margin-top: $spacing-sm;
+  padding: $spacing-md;
+  border: $border-hard solid $color-border;
+  border-radius: $radius-hard-card;
+  background: $color-bg-card;
+
+  &:active {
+    transform: translateY(2rpx);
+  }
+}
+
+/* 最近一次：肌群底图 + 深色遮罩，作为整块的视觉焦点 */
+.historyCardHero {
+  background: #24242a;
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 4rpx 0 rgba(0, 0, 0, 0.32);
+}
+
+.historyCover {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.historyScrim {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(9, 9, 13, 0.66);
+}
+
+.historyBody {
+  position: relative;
+  z-index: 1;
+}
+
+.historyTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.historyDate {
+  font-size: $font-size-xs;
+  font-weight: $font-weight-semibold;
+  font-variant-numeric: tabular-nums;
+  color: $color-text-tertiary;
+}
+
+.historyBadge {
+  padding: 2rpx 12rpx;
+  border-radius: $radius-hard-tag;
+  background: $color-bg-hover;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  line-height: 1.7;
+}
+
+.historyBadgeHero {
+  background: rgba(9, 9, 13, 0.62);
+  color: $color-text-inverse;
+}
+
+.historyName {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $font-size-md;
+  font-weight: 800;
+  color: $color-text-primary;
+  @include text-ellipsis;
+}
+
+.historyTags {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: $spacing-xs;
+}
+
+.historyTag {
+  margin-right: 8rpx;
+  margin-bottom: 4rpx;
+}
+
+.historyStats {
+  display: flex;
+  align-items: center;
+  margin-top: $spacing-sm;
+  padding-top: $spacing-sm;
+  border-top: 2rpx solid $color-divider;
+}
+
+.historyStatsHero {
+  border-top-color: rgba(255, 255, 255, 0.2);
+}
+
+.historyStat {
+  flex: 1;
+  min-width: 0;
+}
+
+.historyValue {
+  display: block;
+  font-size: $font-size-sm;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: $color-text-primary;
+  line-height: 1.2;
+  @include text-ellipsis;
+}
+
+.historyUnit {
+  margin-left: 2rpx;
+  font-size: $font-size-xs;
+  font-weight: $font-weight-normal;
+  color: $color-text-tertiary;
+}
+
+.historyLabel {
+  display: block;
+  margin-top: 4rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.historyDivider {
+  flex-shrink: 0;
+  width: 2rpx;
+  height: 36rpx;
+  margin: 0 $spacing-xs;
+  background: $color-divider;
+}
+
+.historyDividerHero {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* 封面卡上的白字 */
+.historyStrong {
+  color: #ffffff;
+}
+
+.historyDim {
+  color: rgba(255, 255, 255, 0.66);
+}
+
+.historyFoot,
+.historyEmpty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: $spacing-sm;
+}
+
+.historyFootText {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.historyFootLink {
+  font-size: $font-size-xs;
+  font-weight: $font-weight-semibold;
+  color: $color-primary;
 }

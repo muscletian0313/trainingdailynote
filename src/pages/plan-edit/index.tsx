@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Input, Picker, Image, ScrollView, Textarea } from '@tarojs/components';
+import { View, Text, Input, Picker, Image, ScrollView, Textarea, Switch } from '@tarojs/components';
 import Taro, { useRouter, pageScrollTo, useUnload } from '@tarojs/taro';
 import dayjs from 'dayjs';
-import { navigateTo, showActionSheet, showModal, showToast, switchTab } from '@/utils/taro';
+import { navigateTo, showActionSheet, showModal, showToast, switchTab, vibrate } from '@/utils/taro';
 import classnames from 'classnames';
-import type { CardioFieldKey, ExerciseVariants, MuscleGroup, PlanExercise, PlanSet } from '@/types';
+import type { CardioFieldKey, ExerciseVariants, MuscleGroup, Plan, PlanExercise, PlanSet, Session } from '@/types';
 import {
   CARDIO_INTENSITY_OPTIONS,
   CARDIO_MIN_PRESETS,
@@ -26,19 +26,28 @@ import { useProfileStore } from '@/store/useProfileStore';
 import { useSessionStore } from '@/store/useSessionStore';
 import { exerciseMuscleTag, getExerciseById } from '@/store/useExerciseStore';
 import {
+  EXERCISE_HISTORY_COPY_EVENT,
+  type ExerciseHistoryCopyPayload,
   DEFAULT_HOLD_SECONDS,
+  sessionDisplayCalories,
   isAddedWeightExercise,
   isAssistExercise,
+  isCardioPlan,
   isPlanFinished,
   isTimedExercise,
+  planMuscleTags,
   planPrimaryMuscle,
   recentPerformances,
+  sessionCardioMin,
+  sessionTotalSets,
+  sessionTotalWeight,
   setLabels,
   supersetLetters,
   variantFingerprint
 } from '@/utils/workout';
 import { estimateStartWeight } from '@/utils/strengthEstimate';
-import { withAlpha } from '@/utils/format';
+import { formatVolume, withAlpha } from '@/utils/format';
+import { muscleImageOf } from '@/utils/muscleImage';
 import { uid } from '@/utils/id';
 import {
   barbellBarWeight,
@@ -58,6 +67,7 @@ import ExercisePicker, { type PickedExercise } from '@/components/ExercisePicker
 import MuscleTag from '@/components/MuscleTag';
 import ActionSheet from '@/components/ActionSheet';
 import SupersetPicker from '@/components/SupersetPicker';
+import { type ExerciseHistoryRecord } from '@/components/ExerciseHistorySheet';
 import { usePageTheme } from '@/hooks/usePageTheme';
 import styles from './index.module.scss';
 
@@ -129,6 +139,9 @@ const PlanSetRow: React.FC<PlanSetRowProps> = ({
   onEditEnd
 }) => {
   const bodyWeight = useProfileStore((state) => state.profile.weight ?? 0);
+  /** 只有辅助类的「−」放在输入框里（负号是数值的一部分）；
+      负重档的体重统一写在列标题上，行内只留额外负重 */
+  const hasSign = assist;
 
   /** 负重档填的是「额外负重」，其余填的是重量本身（辅助类是绝对值） */
   const toText = (item: PlanSet) => {
@@ -152,12 +165,10 @@ const PlanSetRow: React.FC<PlanSetRowProps> = ({
         {label}
       </Text>
 
-      <View className={styles.setWeightField}>
-        {assist || addedMode ? (
-          <Text className={styles.setSign}>
-            {assist ? '−' : bodyWeight > 0 ? `${bodyWeight}+` : '+'}
-          </Text>
-        ) : null}
+      <View
+        className={classnames(styles.setWeightField, hasSign && styles.setWeightFieldHasSign)}
+      >
+        {hasSign ? <Text className={styles.setSign}>−</Text> : null}
         <Input
           className={styles.setInput}
           type="digit"
@@ -222,8 +233,10 @@ const PlanEditPage: React.FC = () => {
   const focusKey = router.params?.focusKey;
   const addPlan = usePlanStore((state) => state.addPlan);
   const updatePlan = usePlanStore((state) => state.updatePlan);
+  const plans = usePlanStore((state) => state.plans);
   const defaultRest = useProfileStore((state) => state.profile.defaultRest);
   const profile = useProfileStore((state) => state.profile);
+  const updateProfile = useProfileStore((state) => state.updateProfile);
   const sessions = useSessionStore((state) => state.sessions);
 
   const [name, setName] = useState('');
@@ -233,6 +246,12 @@ const PlanEditPage: React.FC = () => {
   const [supersetOpen, setSupersetOpen] = useState(false);
   /** 正在打开「···」菜单的动作 */
   const [moreKey, setMoreKey] = useState<string | null>(null);
+  /** 最近一次单动作复制：只保留一份快照，点撤回即恢复 */
+  const [copyUndo, setCopyUndo] = useState<{
+    key: string;
+    previous: PlanExercise;
+    dateLabel: string;
+  } | null>(null);
   /** 超级组编号 → A/B/C…（按动作顺序） */
   const supersetMap = useMemo(() => supersetLetters(exercises), [exercises]);
   const [primaryMuscle, setPrimaryMuscle] = useState<MuscleGroup | null>(null);
@@ -244,6 +263,21 @@ const PlanEditPage: React.FC = () => {
   const [pickerVisible, setPickerVisible] = useState(false);
   /** 当前展开编辑的动作 key：其余动作自动折叠，避免一次性占满屏幕 */
   const [activeKey, setActiveKey] = useState<string | null>(null);
+  /** 长按「···」拖动排序：拖动中所有动作折叠，超级组整体移动 */
+  const [dragKey, setDragKey] = useState<string | null>(null);
+  const [dragOffset, setDragOffset] = useState(0);
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
+  const [dragTarget, setDragTarget] = useState<number | null>(null);
+  const [dragBlocks, setDragBlocks] = useState<
+    { start: number; end: number; top: number; height: number; center: number }[] | null
+  >(null);
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pressStartRef = useRef<{ key: string; pageY: number } | null>(null);
+  const dragStartPageY = useRef(0);
+  /** 排序模式：从「···」菜单点「移动」进入，进入后全部折叠、按住拖动 */
+  const [moveMode, setMoveMode] = useState(false);
+  /** 进入排序模式前展开的动作，退出后恢复 */
+  const moveRestoreKey = useRef<string | null>(null);
   /** 是否恢复了上次没写完的草稿（仅新建计划） */
   const [draftRestored, setDraftRestored] = useState(false);
   /** 正在修改标签（变式 / 器械名称）的动作 key */
@@ -270,6 +304,13 @@ const PlanEditPage: React.FC = () => {
   const [rowRevision, setRowRevision] = useState(0);
   /** 停止输入后的兜底定时器（H5 没有键盘高度事件） */
   const editFlushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // 动作被删除或替换后，不再允许把旧动作快照撤回到新动作上
+  useEffect(() => {
+    if (!copyUndo) return;
+    const current = exercises.find((item) => item.key === copyUndo.key);
+    if (!current || current.exerciseId !== copyUndo.previous.exerciseId) setCopyUndo(null);
+  }, [exercises, copyUndo]);
 
   /** 键盘收起后，按最新一次编辑生成「应用到后续组」卡片 */
   const flushPendingEditRef = useRef<() => void>(() => {});
@@ -520,6 +561,131 @@ const PlanEditPage: React.FC = () => {
     });
   };
 
+  /** 只有新建计划才推荐历史；编辑已有计划 / 复制计划都不打扰 */
+  const showHistory = !planId && !copyFromId && Boolean(primaryMuscle);
+
+  /** 历史计划推荐：最近 4 次练过该部位的训练（同一天只算一次） */
+  const recentHistory = useMemo(() => {
+    if (!primaryMuscle) return [] as { key: string; plan: Plan; session: Session }[];
+    const list: { key: string; plan: Plan; session: Session }[] = [];
+    const seenDays = new Set<string>();
+    for (const session of sessions) {
+      if (!session.planId || session.status === 'active') continue;
+      const plan = plans.find((item) => item.id === session.planId);
+      if (!plan) continue;
+      if ((plan.primaryMuscle ?? planPrimaryMuscle(plan)) !== primaryMuscle) continue;
+      const dayKey = dayjs(session.startedAt).format('YYYY-MM-DD');
+      if (seenDays.has(dayKey)) continue;
+      seenDays.add(dayKey);
+      list.push({ key: session.id, plan, session });
+      if (list.length === 4) break;
+    }
+    return list;
+  }, [sessions, plans, primaryMuscle]);
+
+  /**
+   * 历史计划卡：和首页「我的计划」同一个视觉体系，
+   * 只有最近一次带肌群底图，其余纯色，避免同图重复。
+   */
+  const renderHistoryCard = (
+    entry: { key: string; plan: Plan; session: Session },
+    hero: boolean
+  ) => {
+    const { plan, session } = entry;
+    const muscles = planMuscleTags(plan, 2);
+    const cover = hero ? muscleImageOf(muscles[0]) : undefined;
+    const cardioOnly = isCardioPlan(plan.exercises);
+    const burn = sessionDisplayCalories(session, profile.weight ?? 0, profile.gender);
+
+    return (
+      <View
+        key={entry.key}
+        className={classnames(styles.historyCard, hero && styles.historyCardHero)}
+        onClick={() => navigateTo({ url: `/pages/plan-detail/index?id=${plan.id}` })}
+      >
+        {cover ? (
+          <>
+            <Image className={styles.historyCover} src={cover} mode="aspectFill" />
+            <View className={styles.historyScrim} />
+          </>
+        ) : null}
+        <View className={styles.historyBody}>
+          <View className={styles.historyTop}>
+            <Text className={classnames(styles.historyDate, hero && styles.historyDim)}>
+              {dayjs(session.startedAt).format('M月D日')}
+            </Text>
+            <Text className={classnames(styles.historyBadge, hero && styles.historyBadgeHero)}>
+              {hero ? '上次' : '已完成'}
+            </Text>
+          </View>
+          <Text
+            className={classnames(styles.historyName, hero && styles.historyStrong)}
+            numberOfLines={1}
+          >
+            {plan.name || '未命名计划'}
+          </Text>
+          <View className={styles.historyTags}>
+            {muscles.map((muscle, index) => (
+              <MuscleTag
+                key={muscle}
+                muscle={muscle}
+                solid={index === 0}
+                className={styles.historyTag}
+              />
+            ))}
+          </View>
+          <View className={classnames(styles.historyStats, hero && styles.historyStatsHero)}>
+            <View className={styles.historyStat}>
+              <Text className={classnames(styles.historyValue, hero && styles.historyStrong)}>
+                {cardioOnly ? sessionCardioMin(session) : formatVolume(sessionTotalWeight(session))}
+                <Text className={classnames(styles.historyUnit, hero && styles.historyDim)}>
+                  {cardioOnly ? 'min' : 'kg'}
+                </Text>
+              </Text>
+              <Text className={classnames(styles.historyLabel, hero && styles.historyDim)}>
+                {cardioOnly ? '总时长' : '总重量'}
+              </Text>
+            </View>
+            <View className={classnames(styles.historyDivider, hero && styles.historyDividerHero)} />
+            <View className={styles.historyStat}>
+              <Text className={classnames(styles.historyValue, hero && styles.historyStrong)}>
+                {sessionTotalSets(session)}
+                <Text className={classnames(styles.historyUnit, hero && styles.historyDim)}>组</Text>
+              </Text>
+              <Text className={classnames(styles.historyLabel, hero && styles.historyDim)}>
+                总组数
+              </Text>
+            </View>
+            <View className={classnames(styles.historyDivider, hero && styles.historyDividerHero)} />
+            <View className={styles.historyStat}>
+              <Text className={classnames(styles.historyValue, hero && styles.historyStrong)}>
+                {session.exercises.length}
+                <Text className={classnames(styles.historyUnit, hero && styles.historyDim)}>个</Text>
+              </Text>
+              <Text className={classnames(styles.historyLabel, hero && styles.historyDim)}>
+                动作数
+              </Text>
+            </View>
+            <View className={classnames(styles.historyDivider, hero && styles.historyDividerHero)} />
+            <View className={styles.historyStat}>
+              <Text className={classnames(styles.historyValue, hero && styles.historyStrong)}>
+                {burn.value !== null ? `${burn.estimated ? '≈' : ''}${burn.value}` : '—'}
+                {burn.value !== null ? (
+                  <Text className={classnames(styles.historyUnit, hero && styles.historyDim)}>
+                    {' '}kcal
+                  </Text>
+                ) : null}
+              </Text>
+              <Text className={classnames(styles.historyLabel, hero && styles.historyDim)}>
+                消耗
+              </Text>
+            </View>
+          </View>
+        </View>
+      </View>
+    );
+  };
+
   /** 把一个选中的动作组装成计划里的一条：按历史 / 默认值预填重量与组数 */
   const buildPlanExercise = ({ exerciseId, variants, equipmentName }: PickedExercise): PlanExercise => {
     const sessions = useSessionStore.getState().sessions;
@@ -560,10 +726,8 @@ const PlanEditPage: React.FC = () => {
     const built = items.map(buildPlanExercise);
     if (!built.length) return;
     setExercises((prev) => [...prev, ...built]);
-    // 一次只加一个：新加的动作自动展开，其余动作折叠
-    const last = built[built.length - 1];
-    setActiveKey(last.key);
-    setTimeout(() => pageScrollTo({ selector: `#ex-${last.key}`, duration: 300 }), 250);
+    // 只关掉选择器：页面停留在点「添加动作」之前的位置和展开状态，不跳到新动作
+    setPickerVisible(false);
   };
 
   /** 替换某个动作：保持原位、保留原来设置的组间休息 */
@@ -579,6 +743,62 @@ const PlanEditPage: React.FC = () => {
 
   const updateItem = (key: string, patch: Partial<PlanExercise>) => {
     setExercises((prev) => prev.map((item) => (item.key === key ? { ...item, ...patch } : item)));
+  };
+
+  /** 只回填当前动作：组次生成新 id，备注、超级组和其他动作均不动 */
+  const applyExerciseHistory = (targetKey: string, record: ExerciseHistoryRecord) => {
+    const item = exercisesRef.current.find((entry) => entry.key === targetKey);
+    if (!item) return;
+    const previous: PlanExercise = {
+      ...item,
+      variants: item.variants ? { ...item.variants } : undefined,
+      sets: item.sets.map((set) => ({ ...set }))
+    };
+    const source = record.exercise;
+    const sets: PlanSet[] = source.sets.map((set) => ({
+      id: uid('ps'),
+      weight: set.weight,
+      addedWeight: set.addedWeight,
+      reps: set.reps,
+      drop: set.drop
+    }));
+    setCopyUndo({
+      key: item.key,
+      previous,
+      dateLabel: dayjs(record.session.startedAt).format('M月D日')
+    });
+    updateItem(item.key, {
+      sets,
+      restSeconds: source.restSeconds,
+      variants: source.variants ? { ...source.variants } : undefined,
+      equipmentName: source.equipmentName
+    });
+    clearApplyTip();
+    if (editFlushTimer.current) clearTimeout(editFlushTimer.current);
+    setRowRevision((value) => value + 1);
+    setActiveKey(item.key);
+  };
+
+  // 历史详情页返回前会发来所选记录；处理函数通过 exercisesRef 读取最新计划
+  useEffect(() => {
+    const handleDetailCopy = (payload: ExerciseHistoryCopyPayload) => {
+      if (payload.target === 'plan') applyExerciseHistory(payload.targetKey, payload.record);
+    };
+    Taro.eventCenter.on(EXERCISE_HISTORY_COPY_EVENT, handleDetailCopy);
+    return () => {
+      Taro.eventCenter.off(EXERCISE_HISTORY_COPY_EVENT, handleDetailCopy);
+    };
+  }, []);
+
+  const undoExerciseHistory = () => {
+    if (!copyUndo) return;
+    const snapshot = copyUndo;
+    setExercises((prev) =>
+      prev.map((item) => (item.key === snapshot.key ? snapshot.previous : item))
+    );
+    setCopyUndo(null);
+    clearApplyTip();
+    setRowRevision((value) => value + 1);
   };
 
   /** 打开标签编辑器：变式 + 器械名称 */
@@ -685,14 +905,206 @@ const PlanEditPage: React.FC = () => {
     });
   };
 
-  const moveItem = (index: number, direction: -1 | 1) => {
-    setExercises((prev) => {
-      const target = index + direction;
-      if (target < 0 || target >= prev.length) return prev;
-      const list = [...prev];
-      [list[index], list[target]] = [list[target], list[index]];
-      return list;
+  /** 长按多久进入拖动 */
+  const LONG_PRESS_MS = 230;
+
+  /** 取触点纵向页面坐标：拖动时页面可以自然滚动，用 pageY 才能让卡片始终贴手 */
+  const touchPageY = (event: any): number | null => {
+    const touch = event?.touches?.[0] ?? event?.changedTouches?.[0];
+    if (!touch) return null;
+    if (typeof touch.pageY === 'number') return touch.pageY;
+    if (typeof touch.clientY === 'number') return touch.clientY;
+    return null;
+  };
+
+  /** 按超级组切块：同 supersetId 且连续的动作算一块，拖动时整块走 */
+  const buildDragBlocks = () => {
+    const blocks: { start: number; end: number }[] = [];
+    exercises.forEach((item, index) => {
+      const last = blocks[blocks.length - 1];
+      if (item.supersetId && last && exercises[last.start].supersetId === item.supersetId) {
+        last.end = index;
+        return;
+      }
+      blocks.push({ start: index, end: index });
     });
+    return blocks;
+  };
+
+  const clearLongPress = () => {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  };
+
+  useEffect(() => () => clearLongPress(), []);
+
+  /** 进入拖动：排序模式下卡片已全部折叠，直接量各块位置 */
+  const startDrag = (item: PlanExercise, pageY: number) => {
+    const blocks = buildDragBlocks();
+    const keyIndex = exercises.findIndex((entry) => entry.key === item.key);
+    const from = blocks.findIndex((block) => keyIndex >= block.start && keyIndex <= block.end);
+    if (from < 0) return;
+    const query = Taro.createSelectorQuery();
+    query.selectViewport().scrollOffset();
+    exercises.forEach((entry) => query.select(`#ex-${entry.key}`).boundingClientRect());
+    query.exec((res) => {
+      const scrollTop = (res?.[0] as any)?.scrollTop ?? 0;
+      const rects = ((res ?? []) as any[]).slice(1);
+      if (rects.length !== exercises.length || rects.some((rect) => !rect)) return;
+      const measured = blocks.map((block) => {
+        const top = rects[block.start].top + scrollTop;
+        const bottom = rects[block.end].bottom + scrollTop;
+        return { ...block, top, height: bottom - top, center: (top + bottom) / 2 };
+      });
+      setDragBlocks(measured);
+      setDragKey(item.key);
+      setDragFrom(from);
+      setDragTarget(from);
+      setDragOffset(0);
+      dragStartPageY.current = pageY;
+      vibrate();
+    });
+  };
+
+  const handleDragTouchStart = (item: PlanExercise, event: any) => {
+    if (!moveMode || dragKey || exercises.length < 2) return;
+    const pageY = touchPageY(event);
+    if (pageY === null) return;
+    clearLongPress();
+    pressStartRef.current = { key: item.key, pageY };
+    longPressTimer.current = setTimeout(() => {
+      longPressTimer.current = null;
+      const press = pressStartRef.current;
+      if (!press || press.key !== item.key) return;
+      startDrag(item, press.pageY);
+    }, LONG_PRESS_MS);
+  };
+
+  const handleDragTouchMove = (event: any) => {
+    const pageY = touchPageY(event);
+    if (pageY === null) return;
+    if (!dragKey) {
+      // 还没到长按时长就开始滑：当成页面滚动，取消长按
+      const press = pressStartRef.current;
+      if (press && Math.abs(pageY - press.pageY) > 12) {
+        clearLongPress();
+        pressStartRef.current = null;
+      }
+      return;
+    }
+    if (!dragBlocks || dragFrom === null) return;
+    const delta = pageY - dragStartPageY.current;
+    setDragOffset(delta);
+    const draggedCenter = dragBlocks[dragFrom].center + delta;
+    let target = 0;
+    dragBlocks.forEach((block, index) => {
+      if (index !== dragFrom && block.center < draggedCenter) target += 1;
+    });
+    if (target !== dragTarget) {
+      setDragTarget(target);
+      // 每跨过一个位置给一次轻震动
+      if (target !== dragFrom) vibrate();
+    }
+  };
+
+  const finishDrag = () => {
+    clearLongPress();
+    pressStartRef.current = null;
+    const from = dragFrom;
+    const target = dragTarget;
+    if (dragKey && dragBlocks && from !== null && target !== null && target !== from) {
+      const blockKeys = dragBlocks.map((block) =>
+        exercises.slice(block.start, block.end + 1).map((item) => item.key)
+      );
+      const [moved] = blockKeys.splice(from, 1);
+      blockKeys.splice(target, 0, moved);
+      const order = blockKeys.flat();
+      setExercises((prev) => {
+        const map = new Map(prev.map((item) => [item.key, item]));
+        return order.map((key) => map.get(key)).filter(Boolean) as PlanExercise[];
+      });
+      vibrate();
+    }
+    setDragKey(null);
+    setDragBlocks(null);
+    setDragFrom(null);
+    setDragTarget(null);
+    setDragOffset(0);
+  };
+
+  /** 「···」菜单点「移动」：进入排序模式，全部折叠，按住任意动作拖动 */
+  const enterMoveMode = (seedKey: string) => {
+    // 记住是哪个动作的「···」进来的，退出时回到它
+    moveRestoreKey.current = seedKey;
+    setActiveKey(null);
+    setMoreKey(null);
+    setMoveMode(true);
+    vibrate();
+  };
+
+  const exitMoveMode = () => {
+    const restoreKey = moveRestoreKey.current;
+    setMoveMode(false);
+    setActiveKey(restoreKey);
+    moveRestoreKey.current = null;
+    setDragKey(null);
+    setDragBlocks(null);
+    setDragFrom(null);
+    setDragTarget(null);
+    setDragOffset(0);
+    // 等折叠行换回完整卡片后再定位，避免量到旧的紧凑行
+    if (restoreKey) {
+      setTimeout(() => pageScrollTo({ selector: `#ex-${restoreKey}`, duration: 250 }), 120);
+    }
+  };
+
+  const handleDragTouchEnd = () => {
+    if (dragKey) {
+      finishDrag();
+      return;
+    }
+    clearLongPress();
+    pressStartRef.current = null;
+  };
+
+  /** 卡片在拖动/让位时的位移 */
+  const cardDragStyle = (index: number): React.CSSProperties | undefined => {
+    if (!dragKey || dragFrom === null || !dragBlocks) return undefined;
+    const blockIndex = dragBlocks.findIndex((block) => index >= block.start && index <= block.end);
+    if (blockIndex < 0) return undefined;
+    const dragged = blockIndex === dragFrom;
+    const moved = dragBlocks[dragFrom];
+    const gaps = dragBlocks
+      .slice(1)
+      .map((block, i) => block.top - (dragBlocks[i].top + dragBlocks[i].height))
+      .filter((gap) => gap > 0);
+    const gap = gaps.length ? Math.min(...gaps) : 0;
+    let offset = 0;
+    if (dragged) {
+      offset = dragOffset;
+    } else if (dragTarget !== null) {
+      if (dragFrom < dragTarget && blockIndex > dragFrom && blockIndex <= dragTarget) {
+        offset = -(moved.height + gap);
+      } else if (dragFrom > dragTarget && blockIndex >= dragTarget && blockIndex < dragFrom) {
+        offset = moved.height + gap;
+      }
+    }
+    if (!dragged && offset === 0) return undefined;
+    return {
+      // 被拖的卡片不加缩放，避免起身时弹一下
+      transform: `translate3d(0, ${offset}px, 0)`,
+      transition: dragged ? 'none' : 'transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1)',
+      ...(dragged
+        ? {
+            position: 'relative' as const,
+            zIndex: 30,
+            boxShadow: '0 8px 20px rgba(0, 0, 0, 0.5)',
+            borderColor: 'rgba(255, 107, 44, 0.65)'
+          }
+        : {})
+    };
   };
 
   const selectRest = (key: string, current: number) => {
@@ -770,27 +1182,22 @@ const PlanEditPage: React.FC = () => {
   const runItemMore = (action: string) => {
     if (!moreItem) return;
     const item = moreItem;
-    const index = exercises.findIndex((entry) => entry.key === item.key);
     const exerciseName = getExerciseById(item.exerciseId)?.name ?? '已下架';
+    if (action === '查看动作') {
+      const vk = variantFingerprint(item.variants) || '-';
+      const eq = item.equipmentName?.trim() ? encodeURIComponent(item.equipmentName.trim()) : '-';
+      navigateTo({
+        url: `/subpackages/misc/exercise-detail/index?id=${item.exerciseId}&vk=${encodeURIComponent(vk)}&eq=${eq}&from=plan&target=${encodeURIComponent(item.key)}&count=${item.sets.length}`
+      });
+      return;
+    }
     if (action === '替换动作') {
       setActiveKey(item.key);
       setReplaceKey(item.key);
       return;
     }
-    if (action === '上移') {
-      if (index === 0) {
-        showToast({ title: '已经是第一个动作', icon: 'none' });
-        return;
-      }
-      moveItem(index, -1);
-      return;
-    }
-    if (action === '下移') {
-      if (index === exercises.length - 1) {
-        showToast({ title: '已经是最后一个动作', icon: 'none' });
-        return;
-      }
-      moveItem(index, 1);
+    if (action === '移动') {
+      enterMoveMode(item.key);
       return;
     }
     if (action === '设置组间休息') {
@@ -811,11 +1218,6 @@ const PlanEditPage: React.FC = () => {
   };
 
   const handleSave = () => {
-    // 已完成的计划只读：正常入口已全部禁用编辑，这里兜底防止直链进入后误改
-    if (planId && isPlanFinished(useSessionStore.getState().sessions, planId)) {
-      showToast({ title: '计划已完成，不能再修改', icon: 'none' });
-      return;
-    }
     const trimmed = name.trim();
     if (!trimmed) {
       showToast({ title: '请输入计划名称', icon: 'none' });
@@ -833,12 +1235,17 @@ const PlanEditPage: React.FC = () => {
     const secondary = secondaryMuscles.filter((muscle) => muscle !== primaryMuscle);
     if (planId) {
       const current = getPlanById(planId);
+      if (!current) {
+        showToast({ title: '计划不存在', icon: 'none' });
+        return;
+      }
       updatePlan({
+        ...current,
         id: planId,
         name: trimmed,
         startDate,
         exercises,
-        createdAt: current?.createdAt ?? Date.now(),
+        createdAt: current.createdAt,
         updatedAt: Date.now(),
         primaryMuscle,
         secondaryMuscles: secondary
@@ -884,7 +1291,7 @@ const PlanEditPage: React.FC = () => {
     const vk = variantFingerprint(item.variants) || '-';
     const eq = item.equipmentName?.trim() ? encodeURIComponent(item.equipmentName.trim()) : '-';
     navigateTo({
-      url: `/subpackages/misc/exercise-detail/index?id=${item.exerciseId}&vk=${encodeURIComponent(vk)}&eq=${eq}`
+      url: `/subpackages/misc/exercise-detail/index?id=${item.exerciseId}&vk=${encodeURIComponent(vk)}&eq=${eq}&from=plan&target=${encodeURIComponent(item.key)}&count=${item.sets.length}`
     });
   };
 
@@ -895,14 +1302,18 @@ const PlanEditPage: React.FC = () => {
     : false;
   const moreItems = moreItem
     ? [
+        // 「查看动作」放第一位：先看示范，再决定怎么改
+        '查看动作',
         // 有氧动作不设组间休息，也没有递减组
         ...(moreIsCardio
-          ? ['替换动作', '上移', '下移']
-          : ['替换动作', '上移', '下移', '设置组间休息', '添加递减组']),
+          ? ['替换动作', '移动']
+          : ['替换动作', '移动', '设置组间休息', '添加递减组']),
         ...(moreItem.supersetId ? ['解散超级组'] : []),
         '删除动作'
       ]
     : [];
+  /** 已完成计划仍可编辑模板；历史训练记录在独立 store 中，不会被这次保存覆盖 */
+  const editingFinishedPlan = planId ? isPlanFinished(sessions, planId) : false;
 
   return (
     <View className={classnames(styles.page, themeClass)}>
@@ -913,7 +1324,8 @@ const PlanEditPage: React.FC = () => {
           !!replaceKey ||
           !!variantEditKey ||
           supersetOpen ||
-          !!moreKey
+          !!moreKey ||
+          moveMode
         }
       />
       {draftRestored && (
@@ -921,6 +1333,13 @@ const PlanEditPage: React.FC = () => {
           <Text className={styles.draftBarText}>草稿已恢复，接着填就行</Text>
           <Text className={styles.draftBarAction} onClick={discardDraft}>
             清空
+          </Text>
+        </View>
+      )}
+      {editingFinishedPlan && (
+        <View className={styles.finishedBar}>
+          <Text className={styles.finishedBarText}>
+            已完成计划可以继续修改设定；保存不会改变已经完成的训练记录。
           </Text>
         </View>
       )}
@@ -959,6 +1378,50 @@ const PlanEditPage: React.FC = () => {
             />
           ))}
         </View>
+
+        {showHistory ? (
+          <View className={styles.history}>
+            <View className={styles.historyHead}>
+              <Text className={styles.historyTitle}>历史计划推荐</Text>
+              <Switch
+                checked={profile.historyPlanPromptEnabled}
+                color="#ff6b2c"
+                onChange={(event) =>
+                  updateProfile({ historyPlanPromptEnabled: event.detail.value })
+                }
+              />
+            </View>
+
+            {profile.historyPlanPromptEnabled ? (
+              recentHistory.length ? (
+                <>
+                  {recentHistory.map((entry, index) => renderHistoryCard(entry, index === 0))}
+                  <View className={styles.historyFoot}>
+                    <Text className={styles.historyFootText}>想找更早的</Text>
+                    <Text
+                      className={styles.historyFootLink}
+                      onClick={() => switchTab({ url: '/pages/stats/index' })}
+                    >
+                      去日历 →
+                    </Text>
+                  </View>
+                </>
+              ) : (
+                <View className={styles.historyEmpty}>
+                  <Text className={styles.historyFootText}>
+                    还没有{primaryMuscle ? MUSCLE_LABELS[primaryMuscle] : ''}训练记录
+                  </Text>
+                  <Text
+                    className={styles.historyFootLink}
+                    onClick={() => switchTab({ url: '/pages/stats/index' })}
+                  >
+                    去日历复制 →
+                  </Text>
+                </View>
+              )
+            ) : null}
+          </View>
+        ) : null}
 
         <View className={styles.cardDivider} />
 
@@ -1024,7 +1487,16 @@ const PlanEditPage: React.FC = () => {
         </View>
       </View>
 
-      {exercises.map((item) => {
+      {moveMode ? (
+        <View className={styles.moveBar}>
+          <Text className={styles.moveBarText}>按住动作上下拖动排序</Text>
+          <View className={styles.moveBarDone} onClick={exitMoveMode}>
+            <Text className={styles.moveBarDoneText}>完成</Text>
+          </View>
+        </View>
+      ) : null}
+
+      {exercises.map((item, index) => {
         const info = getExerciseById(item.exerciseId);
         const exerciseName = info ? info.name : '已下架';
         const muscleTag = info ? exerciseMuscleTag(info, item.variants) : undefined;
@@ -1044,7 +1516,8 @@ const PlanEditPage: React.FC = () => {
         const editableGroups = variantGroupsOf(exerciseName, item.variants);
         const editableTags = editableGroups.length > 0 || supportsEquipmentName(exerciseName);
         // 折叠状态：只留标题行，点一下展开（同时折叠其他动作）
-        const isOpen = activeKey === item.key;
+        // 折叠状态：只留标题行，点一下展开（同时折叠其他动作）；排序模式 / 拖动中强制全部折叠
+        const isOpen = activeKey === item.key && !dragKey && !moveMode;
         const superset = item.supersetId ? supersetMap[item.supersetId] : '';
         /** 标签默认只显示一行：按估算宽度决定放几个，剩下的收成「+N」 */
         const tagOpen = !!tagExpanded[item.key];
@@ -1065,12 +1538,23 @@ const PlanEditPage: React.FC = () => {
             id={`ex-${item.key}`}
             className={classnames(
               styles.exerciseCard,
-              !isOpen && styles.exerciseCardCollapsed
+              !isOpen && styles.exerciseCardCollapsed,
+              dragKey === item.key && styles.exerciseCardDragging
             )}
+            style={cardDragStyle(index)}
+            onTouchStart={(event) => handleDragTouchStart(item, event)}
+            onTouchMove={handleDragTouchMove}
+            onTouchEnd={handleDragTouchEnd}
+            onTouchCancel={handleDragTouchEnd}
           >
             <View
               className={styles.exerciseHeader}
-              onClick={() => setActiveKey(isOpen ? null : item.key)}
+              onClick={() => {
+                // 拖动排序中不响应展开
+                if (dragKey || moveMode) return;
+                // 点整行只负责展开，不打开标签编辑，避免误点；编辑只走动作名和标签
+                if (!isOpen) setActiveKey(item.key);
+              }}
             >
               <View className={styles.exerciseTitleWrap}>
                 <View className={styles.exerciseNameRow}>
@@ -1146,7 +1630,10 @@ const PlanEditPage: React.FC = () => {
                   ) : null}
                   <View className={styles.exerciseActions}>
                     <View
-                      className={styles.iconBtn}
+                      className={classnames(
+                        styles.iconBtn,
+                        dragKey === item.key && styles.iconBtnDragging
+                      )}
                       onClick={(event) => {
                         event.stopPropagation();
                         openItemMore(item);
@@ -1158,6 +1645,17 @@ const PlanEditPage: React.FC = () => {
                 </View>
               </View>
             </View>
+
+            {copyUndo?.key === item.key ? (
+              <View className={styles.copyAppliedBar}>
+                <Text className={styles.copyAppliedText} numberOfLines={1}>
+                  ✓ 已沿用 {copyUndo.dateLabel} 的{exerciseName}安排
+                </Text>
+                <Text className={styles.copyUndo} onClick={undoExerciseHistory}>
+                  撤回
+                </Text>
+              </View>
+            ) : null}
 
             {isOpen ? (
               isCardio ? (
@@ -1363,7 +1861,9 @@ const PlanEditPage: React.FC = () => {
                       : dumbbellLoad
                         ? '重量（单只）'
                         : addedMode
-                          ? '自重+负重(kg)'
+                          ? profile.weight
+                            ? `${profile.weight}+负重(kg)`
+                            : '负重(kg)'
                           : '重量(kg)'}
                   </Text>
                   <Text className={styles.headTimes} />

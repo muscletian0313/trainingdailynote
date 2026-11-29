@@ -84,9 +84,9 @@ export function stringifyBackup(): string {
   return JSON.stringify(buildBackup(), null, 2);
 }
 
-/** 备份文件名：fitlog-backup-20261115-2055.json */
+/** 备份文件名：rixunji-backup-20261115-2055.json */
 export function backupFileName(): string {
-  return `fitlog-backup-${dayjs().format('YYYYMMDD-HHmm')}.json`;
+  return `rixunji-backup-${dayjs().format('YYYYMMDD-HHmm')}.json`;
 }
 
 /** 备份摘要：恢复前给用户确认用 */
@@ -127,7 +127,7 @@ export function parseBackup(text: string): { ok: true; payload: BackupPayload } 
   try {
     const raw = JSON.parse(text);
     if (!raw || raw.app !== 'fitlog' || raw.kind !== 'backup') {
-      return { ok: false, error: '这不是练记的备份文件' };
+      return { ok: false, error: '这不是日训记的备份文件' };
     }
     if (!raw.data || typeof raw.data !== 'object') {
       return { ok: false, error: '备份内容不完整' };

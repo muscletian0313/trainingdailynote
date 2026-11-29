@@ -2,7 +2,8 @@ import React from 'react';
 import { View, Text } from '@tarojs/components';
 import classnames from 'classnames';
 import { getFeelOption } from '@/constants';
-import { getExerciseById } from '@/store/useExerciseStore';
+import { exerciseMuscleTag, getExerciseById } from '@/store/useExerciseStore';
+import MuscleTag from '@/components/MuscleTag';
 import { useProfileStore } from '@/store/useProfileStore';
 import { variantBadges } from '@/data/exerciseVariants';
 import { formatSetWeight, withAlpha } from '@/utils/format';
@@ -35,6 +36,7 @@ const SessionExerciseReview: React.FC<SessionExerciseReviewProps> = ({ session, 
         const extra = badges?.[item.key];
         const variantTags = variantBadges(info ? info.name : '', item.variants);
         const cardioSet = item.sets[0];
+        const doneCount = item.sets.filter((set) => set.done).length;
 
         return (
           <View key={item.key} className={styles.item}>
@@ -57,16 +59,35 @@ const SessionExerciseReview: React.FC<SessionExerciseReviewProps> = ({ session, 
                     {extra ? <Text className={styles.tagStrong}>{extra}</Text> : null}
                   </View>
                 ) : null}
-              </View>
-              {feel ? (
-                <View
-                  className={styles.feel}
-                  style={{ backgroundColor: withAlpha(feel.color, 0.16) }}
-                >
-                  <View className={styles.feelDot} style={{ backgroundColor: feel.color }} />
-                  <Text className={styles.feelText} style={{ color: feel.color }}>
-                    {feel.label}
+                {/* 已完成 x/x 组：放在变式标签下面 */}
+                {cardio ? null : (
+                  <Text className={styles.progress}>
+                    已完成 {doneCount}/{item.sets.length} 组
                   </Text>
+                )}
+              </View>
+              {info || feel ? (
+                <View className={styles.side}>
+                  {info ? (
+                    <MuscleTag
+                      {...exerciseMuscleTag(info, item.variants)}
+                      className={styles.sideTag}
+                    />
+                  ) : null}
+                  {feel ? (
+                    <View
+                      className={styles.feel}
+                      style={{ backgroundColor: withAlpha(feel.color, 0.16) }}
+                    >
+                      <View
+                        className={styles.feelDot}
+                        style={{ backgroundColor: feel.color }}
+                      />
+                      <Text className={styles.feelText} style={{ color: feel.color }}>
+                        {feel.label}
+                      </Text>
+                    </View>
+                  ) : null}
                 </View>
               ) : null}
             </View>
@@ -117,7 +138,18 @@ const SessionExerciseReview: React.FC<SessionExerciseReviewProps> = ({ session, 
               )}
             </View>
 
-            {item.feelNote ? <Text className={styles.note}>{item.feelNote}</Text> : null}
+            {item.feelNote ? (
+              <View className={styles.noteCard}>
+                <View className={styles.noteHead}>
+                  <View className={styles.noteIcon}>
+                    <Text className={styles.noteIconText}>✎</Text>
+                  </View>
+                  <Text className={styles.noteTitle}>动作备注</Text>
+                  <Text className={styles.noteQuote}>“</Text>
+                </View>
+                <Text className={styles.noteText}>{item.feelNote}</Text>
+              </View>
+            ) : null}
           </View>
         );
       })}

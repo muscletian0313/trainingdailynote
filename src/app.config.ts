@@ -15,6 +15,11 @@ export default defineAppConfig({
       pages: ['meal/index', 'food-picker/index', 'diet-day/index', 'day-plans/index']
     },
     {
+      // 模板详情页主包放不下（含热身 / 动作缩略图），单开一个小分包
+      root: 'subpackages/template',
+      pages: ['detail/index']
+    },
+    {
       root: 'subpackages/misc',
       pages: [
         'body/index',
@@ -31,7 +36,7 @@ export default defineAppConfig({
     backgroundColorTop: '#101014',
     backgroundColorBottom: '#101014',
     navigationBarBackgroundColor: '#101014',
-    navigationBarTitleText: '练记',
+    navigationBarTitleText: '日训记',
     navigationBarTextStyle: 'white'
   },
   tabBar: {

@@ -284,7 +284,7 @@
 
 .recordFoot {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   margin-top: $spacing-md;
 }
 
@@ -305,6 +305,38 @@
   margin-left: auto;
   font-size: $font-size-xs;
   color: $color-text-tertiary;
+}
+
+/* 从历史详情直接回填到原计划 / 当前训练 */
+.recordCopy {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 5rpx;
+  height: 52rpx;
+  margin-left: $spacing-md;
+  padding: 0 14rpx;
+  border-radius: $radius-sm;
+  border: 2rpx solid rgba(255, 107, 44, 0.45);
+  background: rgba(255, 107, 44, 0.08);
+  box-sizing: border-box;
+
+  &:active {
+    background: rgba(255, 107, 44, 0.16);
+    transform: scale(0.96);
+  }
+}
+
+.recordCopyIcon {
+  font-size: 27rpx;
+  line-height: 1;
+  color: $color-primary;
+}
+
+.recordCopyText {
+  font-size: $font-size-xs;
+  font-weight: $font-weight-semibold;
+  color: $color-primary;
 }
 
 .sets {

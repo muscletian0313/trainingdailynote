@@ -3,6 +3,7 @@ node_modules/
 
 # 构建产物
 dist/
+dist-h5/
 .swc/
 .pai/
 
@@ -23,6 +24,14 @@ yarn-error.log*
 
 # 本地临时文件
 *.local
+.tmp-*/
+frames/
+frames-sheet.jpg
+preview/
 
 # 预览二维码（scripts/upload.js 生成）
 preview-qrcode.png
+preview-qrcode.jpg
+
+# 只保存在本机的 AI 对话记忆与历史记录
+文档/Trae记忆/

@@ -300,16 +300,16 @@ export const REST_SOUNDS: RestSoundItem[] = [
   { id: 'voice-ready', name: '语音 · 准备下一组', src: '/assets/audio/rest-voice-ready.mp3' },
   { id: 'voice-push', name: '语音 · 时间到，起来干', src: '/assets/audio/rest-voice-push.mp3' },
   { id: 'voice-calm', name: '语音 · 休息结束，慢慢来', src: '/assets/audio/rest-voice-calm.mp3' },
-  { id: 'bell', name: '清脆铃声', src: '/assets/audio/rest-bell.wav' },
-  { id: 'dingdong', name: '叮咚（下行）', src: '/assets/audio/rest-dingdong.wav' },
-  { id: 'rise', name: '叮咚（上行）', src: '/assets/audio/rest-rise.wav' },
-  { id: 'beep', name: '单音哔', src: '/assets/audio/rest-beep.wav' },
-  { id: 'double-beep', name: '双音哔', src: '/assets/audio/rest-double-beep.wav' },
-  { id: 'triple-beep', name: '三连哔', src: '/assets/audio/rest-triple-beep.wav' },
-  { id: 'drop', name: '水滴声', src: '/assets/audio/rest-drop.wav' },
-  { id: 'doorbell', name: '门铃', src: '/assets/audio/rest-doorbell.wav' },
-  { id: 'digital', name: '电子音', src: '/assets/audio/rest-digital.wav' },
-  { id: 'gong', name: '低锣', src: '/assets/audio/rest-gong.wav' }
+  { id: 'bell', name: '清脆铃声', src: '/assets/audio/rest-bell.mp3' },
+  { id: 'dingdong', name: '叮咚（下行）', src: '/assets/audio/rest-dingdong.mp3' },
+  { id: 'rise', name: '叮咚（上行）', src: '/assets/audio/rest-rise.mp3' },
+  { id: 'beep', name: '单音哔', src: '/assets/audio/rest-beep.mp3' },
+  { id: 'double-beep', name: '双音哔', src: '/assets/audio/rest-double-beep.mp3' },
+  { id: 'triple-beep', name: '三连哔', src: '/assets/audio/rest-triple-beep.mp3' },
+  { id: 'drop', name: '水滴声', src: '/assets/audio/rest-drop.mp3' },
+  { id: 'doorbell', name: '门铃', src: '/assets/audio/rest-doorbell.mp3' },
+  { id: 'digital', name: '电子音', src: '/assets/audio/rest-digital.mp3' },
+  { id: 'gong', name: '低锣', src: '/assets/audio/rest-gong.mp3' }
 ];
 
 export const REST_SOUND_OFF = 'off';

@@ -14,6 +14,18 @@ import { treadmillDistanceKm } from '@/constants';
 import { pad2 } from './format';
 import { uid } from './id';
 
+/** 历史详情页 → 原计划 / 训练页的单动作复制事件 */
+export const EXERCISE_HISTORY_COPY_EVENT = 'fitlog:exercise-history-copy';
+
+export interface ExerciseHistoryCopyPayload {
+  target: 'plan' | 'session';
+  targetKey: string;
+  record: {
+    session: Session;
+    exercise: SessionExercise;
+  };
+}
+
 /**
  * 自由训练：把一次训练转成一个「计划」。
  * 这样练完也能落到计划详情里回看，和有计划的那次训练长得一样。
@@ -336,7 +348,7 @@ export function feelScoreOutOf100(session: Pick<Session, 'feelScore' | 'feelScor
   return Math.round(session.feelScore * 10);
 }
 
-/** 该计划是否已完成过：一个计划只允许完成一次，完成后仅可查看 */
+/** 该计划是否已完成过：一个计划只允许完成一次；计划设定仍可继续编辑 */
 export function isPlanFinished(sessions: Session[], planId: string): boolean {
   return sessions.some((session) => session.planId === planId);
 }
@@ -666,6 +678,8 @@ export interface SessionComparison {
   matchedBy: 'plan' | 'name' | null;
   /** 距上次多少天 */
   daysAgo: number | null;
+  /** 总重量：已完成组的重量之和 */
+  weight: CompareMetric;
   volume: CompareMetric;
   sets: CompareMetric;
   minutes: CompareMetric;
@@ -708,6 +722,10 @@ export function sessionComparison(current: Session, history: Session[]): Session
     daysAgo: prev
       ? Math.max(0, Math.round((current.startedAt - prev.startedAt) / 86400000))
       : null,
+    weight: buildMetric(
+      sessionTotalWeight(current),
+      prev ? sessionTotalWeight(prev) : null
+    ),
     volume: buildMetric(sessionVolume(current), prev ? sessionVolume(prev) : null),
     sets: buildMetric(sessionDoneSets(current), prev ? sessionDoneSets(prev) : null),
     minutes: buildMetric(
@@ -866,6 +884,47 @@ export function estimateCaloriesBurned(
   const total = strengthKcal + cardioKcal;
   if (total <= 0) return 0;
   return Math.round(total / 10) * 10;
+}
+
+/** 用户确认的实际消耗；未填写、清空或异常旧数据都按 0 处理 */
+export function sessionActualCalories(session: Session): number {
+  const value = Number(session.calories);
+  return Number.isFinite(value) && value > 0 ? Math.round(value) : 0;
+}
+
+/**
+ * 计入「还可以吃」的运动消耗：小程序连不上运动手表，
+ * 没填实际值的人就用系统预估顶上，填了就以手填值为准。
+ */
+export function sessionEffectiveCalories(
+  session: Session,
+  bodyWeightKg: number,
+  gender: Gender = 'male'
+): number {
+  const actual = sessionActualCalories(session);
+  if (actual > 0) return actual;
+  return Math.max(0, estimateCaloriesBurned(session, bodyWeightKg, gender));
+}
+
+/**
+ * 卡片展示统一口径：用户写过实际消耗就显示实际值，
+ * 没写过的用系统预估值（带 ≈ 标注）顶上。
+ * estimate / actual 只作为补充信息带出，不参与主展示。
+ */
+export function sessionDisplayCalories(
+  session: Session,
+  bodyWeightKg: number,
+  gender: Gender = 'male'
+): { value: number | null; estimated: boolean; estimate: number | null; actual: number | null } {
+  const estimated = estimateCaloriesBurned(session, bodyWeightKg, gender);
+  const actual = sessionActualCalories(session);
+  const hasActual = actual > 0;
+  return {
+    value: hasActual ? actual : estimated > 0 ? estimated : null,
+    estimated: !hasActual,
+    estimate: estimated > 0 ? estimated : null,
+    actual: hasActual ? actual : null
+  };
 }
 
 /**

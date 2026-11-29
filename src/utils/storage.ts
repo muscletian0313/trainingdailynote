@@ -23,10 +23,16 @@ export const STORAGE_KEYS = {
   dietCustomFoods: 'fitlog.dietCustomFoods',
   /** 饮食：用户自己设的营养目标（碳水/蛋白/脂肪） */
   dietTarget: 'fitlog.dietTarget',
+  /** 饮食：扫码得到过的食物（条码 → 食物），避免重复请求 */
+  barcodeFoods: 'fitlog.barcodeFoods',
   /** 计划页下次显示时回到「默认展开顶部计划」的一次性标记 */
   planResetExpand: 'fitlog.planResetExpand',
+  /** 日历 PR 卡片：用户选过的动作筛选，下次进页面沿用 */
+  prFilter: 'fitlog.prFilter',
   /** 主题：橙黑 / 橙白 */
-  theme: 'fitlog.theme'
+  theme: 'fitlog.theme',
+  /** 组间歇计时器：离开训练页再回来要继续，存结束时间戳（离开期间照常流逝） */
+  activeRestTimer: 'fitlog.activeRestTimer'
 };
 
 /** 读取 JSON 数据，失败时返回兜底值 */

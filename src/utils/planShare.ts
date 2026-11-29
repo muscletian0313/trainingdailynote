@@ -217,7 +217,7 @@ function decodeExercise(text: string): PlanExercise | null {
   };
 }
 
-/** 分享串 → 计划内容；不是练记的分享或已损坏时返回 null */
+/** 分享串 → 计划内容；不是日训记的分享或已损坏时返回 null */
 export function decodePlan(raw?: string): SharedPlan | null {
   if (!raw) return null;
   try {

@@ -25,11 +25,23 @@ interface StartOptions {
   plan?: Plan;
 }
 
+/** 进行中的组间歇：endAt 是绝对时间戳，离开页面再回来按真实流逝时间续上 */
+export interface RestTimer {
+  endAt: number;
+  total: number;
+}
+
 interface SessionState {
   /** 已完成的历史训练记录（按时间倒序） */
   sessions: Session[];
   /** 当前进行中的训练 */
   active: Session | null;
+  /** 进行中的组间歇（持久化，离开训练页回来继续） */
+  restTimer: RestTimer | null;
+  /** 写入 / 更新组间歇 */
+  setRestTimer: (timer: RestTimer) => void;
+  /** 清除组间歇（手动完成 / 到期 / 训练结束） */
+  clearRestTimer: () => void;
   /** 开始一次训练（可基于计划） */
   startSession: (options?: StartOptions) => Session;
   /** 结束并保存当前训练 */
@@ -61,6 +73,8 @@ interface SessionState {
   removeExerciseFromActive: (key: string) => void;
   /** 调整动作顺序 */
   moveExerciseInActive: (key: string, direction: -1 | 1) => void;
+  /** 按给定 key 顺序重排动作（长按拖动排序用） */
+  reorderExercisesInActive: (keys: string[]) => void;
   /** 替换某个动作（换器械 / 身体不适临时换），保留位置与组间休息 */
   replaceExerciseInActive: (
     key: string,
@@ -164,6 +178,20 @@ function loadActiveSession(): Session | null {
 }
 
 /**
+ * 读取持久化的组间歇：已到期的直接清掉（避免回来重放结束提示音），
+ * 没到期的原样返回，训练页显示时按 endAt - now 续上剩余秒数。
+ */
+function loadRestTimer(): RestTimer | null {
+  const raw = loadJSON<RestTimer | null>(STORAGE_KEYS.activeRestTimer, null);
+  if (!raw) return null;
+  if (raw.endAt <= Date.now()) {
+    removeKey(STORAGE_KEYS.activeRestTimer);
+    return null;
+  }
+  return raw;
+}
+
+/**
  * 读取训练记录，顺手清掉「关联计划已被删除」的记录：
  * 删计划时已经会联动删记录，这里兜底老数据 / 异常残留，
  * 保证训练页、数据、我的里的统计都不再包含已删计划的训练。
@@ -196,6 +224,15 @@ export const useSessionStore = create<SessionState>((set, get) => {
     set({ sessions: sorted });
   };
 
+  const persistRestTimer = (restTimer: RestTimer | null) => {
+    if (restTimer) {
+      saveJSON(STORAGE_KEYS.activeRestTimer, restTimer);
+    } else {
+      removeKey(STORAGE_KEYS.activeRestTimer);
+    }
+    set({ restTimer });
+  };
+
   /** 更新 active 中的某个动作，返回新的 active */
   const patchActiveExercise = (
     key: string,
@@ -210,6 +247,10 @@ export const useSessionStore = create<SessionState>((set, get) => {
   return {
     sessions: sortByStartedAtDesc(loadSessions()),
     active: loadActiveSession(),
+    restTimer: loadRestTimer(),
+
+    setRestTimer: (timer) => persistRestTimer(timer),
+    clearRestTimer: () => persistRestTimer(null),
 
     startSession: (options) => {
       const { sessions } = get();
@@ -264,6 +305,8 @@ export const useSessionStore = create<SessionState>((set, get) => {
         status: 'active'
       };
       console.info('[Session] 开始训练', session.id, session.name);
+      // 新开训练：清掉上一次可能残留的组间歇
+      persistRestTimer(null);
       persistActive(session);
       return session;
     },
@@ -275,6 +318,7 @@ export const useSessionStore = create<SessionState>((set, get) => {
       const sessions = [finished, ...get().sessions];
       persistSessions(sessions);
       persistActive(null);
+      persistRestTimer(null);
       console.info('[Session] 结束训练', finished.id);
       return finished;
     },
@@ -282,6 +326,7 @@ export const useSessionStore = create<SessionState>((set, get) => {
     discardActive: () => {
       console.info('[Session] 放弃训练');
       persistActive(null);
+      persistRestTimer(null);
     },
 
     pauseActive: () => {
@@ -359,6 +404,15 @@ export const useSessionStore = create<SessionState>((set, get) => {
       const target = index + direction;
       if (index < 0 || target < 0 || target >= exercises.length) return;
       [exercises[index], exercises[target]] = [exercises[target], exercises[index]];
+      persistActive({ ...active, exercises });
+    },
+
+    reorderExercisesInActive: (keys) => {
+      const active = get().active;
+      if (!active || keys.length !== active.exercises.length) return;
+      const map = new Map(active.exercises.map((item) => [item.key, item]));
+      const exercises = keys.map((key) => map.get(key)).filter(Boolean) as SessionExercise[];
+      if (exercises.length !== active.exercises.length) return;
       persistActive({ ...active, exercises });
     },
 

@@ -24,7 +24,7 @@ const QR_PATH = path.join(ROOT, 'preview-qrcode.jpg');
 /** package.json 可能被编辑器写成带 BOM，这里先清掉再解析 */
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8').replace(/^\uFEFF/, ''));
 const version = process.argv[2] || pkg.version;
-const desc = process.argv[3] || `练记 ${version}`;
+const desc = process.argv[3] || `日训记 ${version}`;
 
 (async () => {
   try {

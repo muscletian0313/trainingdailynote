@@ -10,7 +10,7 @@ import { useSessionStore } from '@/store/useSessionStore';
 import { useProfileStore } from '@/store/useProfileStore';
 import {
   displayPlanName,
-  estimateCaloriesBurned,
+  sessionDisplayCalories,
   isCardioPlan,
   isPlanFinished,
   planCardioTargetMin,
@@ -81,7 +81,7 @@ const PlansPage: React.FC = () => {
         path: `/subpackages/misc/plan-share/index?d=${encodePlan(draftToPlan(draft))}`
       };
     }
-    return { title: '来练记，一起记录每次训练', path: '/pages/plans/index' };
+    return { title: '来日训记，一起记录每次训练', path: '/pages/plans/index' };
   });
 
   /** 全部计划：今天开始的排最前，其余按开始日期倒序（老计划也要能进来看和删） */
@@ -131,7 +131,7 @@ const PlansPage: React.FC = () => {
 
   const startPlan = (plan: Plan) => {
     if (isPlanFinished(sessions, plan.id)) {
-      showToast({ title: '该计划已完成，只能查看记录', icon: 'none' });
+      showToast({ title: '该计划已完成，不能再次开始', icon: 'none' });
       return;
     }
     const go = () => {
@@ -158,9 +158,9 @@ const PlansPage: React.FC = () => {
   const handleMore = (plan: Plan) => {
     const finished = isPlanFinished(sessions, plan.id);
     const running = active?.planId === plan.id;
-    // 已完成的计划只能查看；正在训练中的给「继续训练」，避免再弹冲突提示
+    // 已完成计划不再开始训练，但计划模板仍可继续调整
     const itemList = finished
-      ? ['删除计划']
+      ? ['编辑计划', '删除计划']
       : running
         ? ['继续训练', '编辑计划', '删除计划']
         : ['开始训练', '编辑计划', '删除计划'];
@@ -169,7 +169,7 @@ const PlansPage: React.FC = () => {
       success: (res) => {
         const action = itemList[res.tapIndex];
         if (action === '继续训练') {
-          navigateTo({ url: '/pages/session/index' });
+          navigateTo({ url: '/pages/session/index?resume=1' });
           return;
         }
         if (action === '开始训练') {
@@ -238,11 +238,10 @@ const PlansPage: React.FC = () => {
     const finished = isPlanFinished(sessions, plan.id);
     const running = active?.planId === plan.id;
     const last = lastSessionByPlan.get(plan.id);
-    /** 消耗：用户自己填过的优先，没填用预估值（前面加 ≈ 区分），没练过显示 — */
-    const burnFilled = last?.calories && last.calories > 0 ? last.calories : null;
-    const burnKcal = last
-      ? burnFilled ?? (estimateCaloriesBurned(last, profile.weight ?? 0, profile.gender) || null)
-      : null;
+    /** 消耗：写过实际值用实际，没写过用预估（≈ 标注） */
+    const burn = last
+      ? sessionDisplayCalories(last, profile.weight ?? 0, profile.gender)
+      : { value: null, estimated: true, estimate: null, actual: null };
     const muscles = planMuscleTags(plan);
     /** 纯有氧计划：总重量 / 总容量没意义，换成总时长 / 总距离（排版位置不变） */
     const cardioOnly = isCardioPlan(plan.exercises);
@@ -308,7 +307,9 @@ const PlansPage: React.FC = () => {
         {expanded ? (
           <>
             <View className={styles.tags}>
-              {plan.exercises.length ? (
+              {plan.restDay ? (
+                <Text className={styles.noMuscle}>休息日</Text>
+              ) : plan.exercises.length ? (
                 muscles.map((muscle, index) => (
                   <MuscleTag
                     key={muscle}
@@ -376,10 +377,10 @@ const PlansPage: React.FC = () => {
               <View className={styles.statDivider} />
               <View className={styles.statItem}>
                 <Text className={styles.statValue}>
-                  {burnKcal ? (
+                  {burn.value !== null ? (
                     <>
-                      {burnFilled ? null : <Text className={styles.statEstimate}>≈</Text>}
-                      {burnKcal}
+                      {burn.estimated ? <Text className={styles.statEstimate}>≈</Text> : null}
+                      {burn.value}
                       <Text className={styles.statUnit}>kcal</Text>
                     </>
                   ) : (

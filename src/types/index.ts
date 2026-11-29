@@ -130,7 +130,7 @@ export interface Session {
   pausedAt?: number;
   /** 累计已经暂停过的时长（毫秒），用于从总时长里扣掉 */
   pausedTotalMs?: number;
-  /** 有氧训练：消耗热量 kcal（玩家手填） */
+  /** 本次训练实际消耗热量 kcal（用户手填；空值才使用系统预估） */
   calories?: number;
   /** 有氧训练：平均心率 bpm（玩家手填） */
   avgHeartRate?: number;
@@ -184,6 +184,12 @@ export interface Plan {
   name: string;
   /** 计划开始执行的日期，格式 YYYY-MM-DD */
   startDate?: string;
+  /** 计划结束执行的日期，格式 YYYY-MM-DD（循环排期时用） */
+  endDate?: string;
+  /** 循环排期：每 cycleDays 天一轮，本计划落在第 offset 天（从 0 起） */
+  cycle?: { cycleDays: number; offset: number };
+  /** 休息日：不安排动作，只在日历上标「休」 */
+  restDay?: boolean;
   exercises: PlanExercise[];
   createdAt: number;
   updatedAt: number;
@@ -209,12 +215,16 @@ export interface UserProfile {
   restEnabled: boolean;
   /** 组间歇提示音 id（见 REST_SOUNDS；'off' 表示不响） */
   restSoundId: string;
+  /** 提示音相对音量，0.2 ~ 1（系统音量仍会叠加） */
+  restVolume: number;
   /** 组间歇到点是否震动 */
   restVibrate: boolean;
   /** 是否在计划详情页展示「训练报告」区域 */
   noteEnabled: boolean;
   /** 选完动作感受后，是否弹窗询问训练动作特殊备注 */
   feelNotePromptEnabled: boolean;
+  /** 新建计划选完主训部位后，是否展示「历史计划推荐」 */
+  historyPlanPromptEnabled: boolean;
   /** 完成新手问卷的时间戳（存在即表示已引导过） */
   onboardedAt?: number;
   /** 性别（用于热量估算与体重默认值） */
@@ -298,6 +308,8 @@ export interface FoodItem {
   isCustom?: boolean;
   /** 自定义食物的图片（本地路径） */
   image?: string;
+  /** 扫码得到的包装食品条码；补录过一次后下次扫同一个码直接出 */
+  barcode?: string;
 }
 
 /** 一天里的六餐 */

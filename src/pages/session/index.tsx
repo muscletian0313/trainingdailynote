@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Input, ScrollView, Textarea } from '@tarojs/components';
-import Taro, { pageScrollTo, useReady } from '@tarojs/taro';
+import Taro, { pageScrollTo, useReady, useRouter, useDidShow } from '@tarojs/taro';
+import dayjs from 'dayjs';
 import {
-  navigateBack,
   navigateTo,
   playSound,
   redirectTo,
@@ -37,7 +37,10 @@ import ActionSheet from '@/components/ActionSheet';
 import SupersetPicker from '@/components/SupersetPicker';
 import MuscleTag from '@/components/MuscleTag';
 import EmptyState from '@/components/EmptyState';
+import { type ExerciseHistoryRecord } from '@/components/ExerciseHistorySheet';
 import {
+  EXERCISE_HISTORY_COPY_EVENT,
+  type ExerciseHistoryCopyPayload,
   hasCardio,
   isAssistExercise,
   isExerciseFinished,
@@ -56,7 +59,8 @@ import {
   variantFingerprint
 } from '@/utils/workout';
 import { barbellBarWeight, hasAddedLoad, isDumbbellExercise, lockedVariantsOf, reconcileVariants, variantBadges, variantGroupsOf, variantOptionsOf } from '@/data/exerciseVariants';
-import { formatClock, formatTimer } from '@/utils/format';
+import { formatClock, formatTimer, withAlpha } from '@/utils/format';
+import { uid } from '@/utils/id';
 import { usePageTheme } from '@/hooks/usePageTheme';
 import styles from './index.module.scss';
 
@@ -84,16 +88,17 @@ const SessionPage: React.FC = () => {
   const finishActive = useSessionStore((state) => state.finishActive);
   const attachPlanToSession = useSessionStore((state) => state.attachPlanToSession);
   const addPlan = usePlanStore((state) => state.addPlan);
-  const discardActive = useSessionStore((state) => state.discardActive);
   const pauseActive = useSessionStore((state) => state.pauseActive);
   const resumeActive = useSessionStore((state) => state.resumeActive);
   const renameActive = useSessionStore((state) => state.renameActive);
   const patchActiveMeta = useSessionStore((state) => state.patchActiveMeta);
   const addExerciseToActive = useSessionStore((state) => state.addExerciseToActive);
   const removeExerciseFromActive = useSessionStore((state) => state.removeExerciseFromActive);
-  const moveExerciseInActive = useSessionStore((state) => state.moveExerciseInActive);
+  const reorderExercisesInActive = useSessionStore((state) => state.reorderExercisesInActive);
   const replaceExerciseInActive = useSessionStore((state) => state.replaceExerciseInActive);
   const patchExerciseInActive = useSessionStore((state) => state.patchExerciseInActive);
+  const setRestTimer = useSessionStore((state) => state.setRestTimer);
+  const clearRestTimer = useSessionStore((state) => state.clearRestTimer);
   const groupSupersetInActive = useSessionStore((state) => state.groupSupersetInActive);
   const ungroupSupersetInActive = useSessionStore((state) => state.ungroupSupersetInActive);
   const addSetToActive = useSessionStore((state) => state.addSetToActive);
@@ -103,11 +108,38 @@ const SessionPage: React.FC = () => {
   const toggleSetDone = useSessionStore((state) => state.toggleSetDone);
   const profile = useProfileStore((state) => state.profile);
 
+  const router = useRouter();
+  /** 点「继续训练」进来才定位到在做的那组；刚开练第一次进来停在页面顶部 */
+  const resumeOnEnter = router.params?.resume === '1';
+
   const [pickerVisible, setPickerVisible] = useState(false);
   /** 超级组弹层：训练中临时把几个动作合并成一组 */
   const [supersetOpen, setSupersetOpen] = useState(false);
   /** 正在打开「···」菜单的动作 key */
   const [moreKey, setMoreKey] = useState<string | null>(null);
+  /** 排序模式：从「···」菜单点「移动」进入，进入后全部折叠、长按拖动 */
+  const [moveMode, setMoveMode] = useState(false);
+  /** 从哪个动作的「···」进来的，默认给这个动作标橙框做引导 */
+  const [moveSeedKey, setMoveSeedKey] = useState<string | null>(null);
+  const [dragKey, setDragKey] = useState<string | null>(null);
+  const [dragOffset, setDragOffset] = useState(0);
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
+  const [dragTarget, setDragTarget] = useState<number | null>(null);
+  const [dragBlocks, setDragBlocks] = useState<
+    { start: number; end: number; top: number; height: number; center: number }[] | null
+  >(null);
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pressStartRef = useRef<{ key: string; pageY: number } | null>(null);
+  const dragStartPageY = useRef(0);
+  const dragOffsetRef = useRef(0);
+  const dragTargetRef = useRef<number | null>(null);
+  const lastMoveYRef = useRef(0);
+  /** 最近一次单动作复制前的完整快照 */
+  const [copyUndo, setCopyUndo] = useState<{
+    key: string;
+    previous: SessionExercise;
+    dateLabel: string;
+  } | null>(null);
   const [rest, setRest] = useState<RestState | null>(null);
   /** 间歇计时器是否已最小化（收起为底部小条） */
   const [restMinimized, setRestMinimized] = useState(false);
@@ -139,6 +171,15 @@ const SessionPage: React.FC = () => {
   /** 暂停中不计入「没操作」，用 ref 供定时器读取最新值 */
   const pausedRef = useRef(false);
   pausedRef.current = isSessionPaused(active);
+  /** 结束训练跳转中：finishActive 会把 active 清空，期间不要闪「没有进行中训练」空态 */
+  const finishingRef = useRef(false);
+
+  // 动作被删除或替换后，旧动作的撤回快照随即失效
+  useEffect(() => {
+    if (!copyUndo) return;
+    const current = active?.exercises.find((item) => item.key === copyUndo.key);
+    if (!current || current.exerciseId !== copyUndo.previous.exerciseId) setCopyUndo(null);
+  }, [active?.exercises, copyUndo]);
 
   /** 键盘收起后，按最新一次编辑生成「应用到后续组」卡片 */
   const flushPendingEditRef = useRef<() => void>(() => {});
@@ -196,6 +237,20 @@ const SessionPage: React.FC = () => {
     return () => clearInterval(timer);
   }, []);
 
+  // 回到训练页（首次进入 / 从主页切回）时，把持久化的组间歇续上：
+  // endAt 是绝对时间戳，离开期间照常流逝，回来直接按 endAt - now 显示剩余
+  useDidShow(() => {
+    const timer = useSessionStore.getState().restTimer;
+    if (!timer) return;
+    if (timer.endAt > Date.now()) {
+      setRest(timer);
+      setRestMinimized(false);
+    } else {
+      // 离开期间已经到期：清掉残留，不重放结束提示音
+      useSessionStore.getState().clearRestTimer();
+    }
+  });
+
   /** 有任何触摸就视为「在操作」 */
   const markActive = () => {
     lastActiveAt.current = Date.now();
@@ -205,13 +260,14 @@ const SessionPage: React.FC = () => {
     if (rest && now >= rest.endAt) {
       setRest(null);
       setRestMinimized(false);
+      clearRestTimer();
       showToast({ title: '休息结束，继续加油！', icon: 'none' });
       // 按「我的 → 训练偏好」里的设置提醒（提示音 + 震动可分别配置）
       const sound = restSoundSrc(profile.restSoundId);
-      if (sound) playSound(sound);
+      if (sound) playSound(sound, profile.restVolume);
       if (profile.restVibrate) vibrate();
     }
-  }, [now, rest, profile.restSoundId, profile.restVibrate]);
+  }, [now, rest, profile.restSoundId, profile.restVibrate, profile.restVolume, clearRestTimer]);
 
   const doneSets = active ? sessionDoneSets(active) : 0;
   const totalSets = active ? sessionTotalSets(active) : 0;
@@ -259,9 +315,13 @@ const SessionPage: React.FC = () => {
     return index === -1 ? list[list.length - 1].key : list[index].key;
   }, [active, focusKey]);
 
-  /** 进入训练页：直接滚动到「最近要完成的那个动作」，不用手动往下翻 */
+  /**
+   * 进入训练页：
+   * - 刚开练（第一次进来）停在页面顶部，先看计划头图和整体
+   * - 点「继续训练」才滚动到「最近要完成的那个动作」
+   */
   useReady(() => {
-    if (!currentKey) return;
+    if (!resumeOnEnter || !currentKey) return;
     setTimeout(() => pageScrollTo({ selector: `#ex-${currentKey}`, duration: 250 }), 200);
   });
 
@@ -278,7 +338,7 @@ const SessionPage: React.FC = () => {
       ? encodeURIComponent(exercise.equipmentName.trim())
       : '-';
     navigateTo({
-      url: `/subpackages/misc/exercise-detail/index?id=${exercise.exerciseId}&vk=${encodeURIComponent(vk)}&eq=${eq}`
+      url: `/subpackages/misc/exercise-detail/index?id=${exercise.exerciseId}&vk=${encodeURIComponent(vk)}&eq=${eq}&from=session&target=${encodeURIComponent(exercise.key)}&count=${exercise.sets.length}`
     });
   };
 
@@ -304,6 +364,70 @@ const SessionPage: React.FC = () => {
   const clearApplyTip = () => {
     pendingEditRef.current = null;
     setApplyTip(null);
+  };
+
+  /** 沿用单个动作的历史内容：只改当前动作，其他动作保持原样 */
+  const applyExerciseHistory = (targetKey: string, record: ExerciseHistoryRecord) => {
+    const exercise = activeRef.current?.exercises.find((item) => item.key === targetKey);
+    if (!exercise) return;
+    const previous: SessionExercise = {
+      ...exercise,
+      variants: exercise.variants ? { ...exercise.variants } : undefined,
+      sets: exercise.sets.map((set) => ({ ...set }))
+    };
+    const source = record.exercise;
+    const sets: WorkoutSet[] = source.sets.map((set) => ({
+      id: uid('set'),
+      weight: set.weight,
+      addedWeight: set.addedWeight,
+      reps: set.reps,
+      drop: set.drop,
+      done: false
+    }));
+    setCopyUndo({
+      key: exercise.key,
+      previous,
+      dateLabel: dayjs(record.session.startedAt).format('M月D日')
+    });
+    patchExerciseInActive(exercise.key, {
+      sets,
+      targetSets: sets.length,
+      restSeconds: source.restSeconds,
+      variants: source.variants ? { ...source.variants } : undefined,
+      equipmentName: source.equipmentName,
+      feel: undefined,
+      feelNote: undefined
+    });
+    clearApplyTip();
+    setRowRevision((value) => value + 1);
+    setFocusKey(exercise.key);
+  };
+
+  // 历史详情页返回前会发来所选记录；处理函数通过 activeRef 读取最新训练
+  useEffect(() => {
+    const handleDetailCopy = (payload: ExerciseHistoryCopyPayload) => {
+      if (payload.target === 'session') applyExerciseHistory(payload.targetKey, payload.record);
+    };
+    Taro.eventCenter.on(EXERCISE_HISTORY_COPY_EVENT, handleDetailCopy);
+    return () => {
+      Taro.eventCenter.off(EXERCISE_HISTORY_COPY_EVENT, handleDetailCopy);
+    };
+  }, []);
+
+  const undoExerciseHistory = () => {
+    if (!copyUndo) return;
+    const snapshot = copyUndo;
+    patchExerciseInActive(snapshot.key, {
+      ...snapshot.previous,
+      variants: snapshot.previous.variants ? { ...snapshot.previous.variants } : undefined,
+      equipmentName: snapshot.previous.equipmentName,
+      feel: snapshot.previous.feel,
+      feelNote: snapshot.previous.feelNote,
+      sets: snapshot.previous.sets.map((set) => ({ ...set }))
+    });
+    setCopyUndo(null);
+    clearApplyTip();
+    setRowRevision((value) => value + 1);
   };
 
   // 卡片出现后 3 秒自动隐藏（等同点了 ✕，不改任何数据）
@@ -341,9 +465,6 @@ const SessionPage: React.FC = () => {
 
   /** 正在打开「···」菜单的动作 */
   const moreExercise = active?.exercises.find((item) => item.key === moreKey) ?? null;
-  const moreIndex = moreExercise
-    ? (active?.exercises.findIndex((item) => item.key === moreExercise.key) ?? -1)
-    : -1;
   const moreIsCardio = moreExercise
     ? getExerciseById(moreExercise.exerciseId)?.muscle === 'cardio'
     : false;
@@ -351,8 +472,8 @@ const SessionPage: React.FC = () => {
     ? [
         // 有氧动作不设组间休息，也没有递减组
         ...(moreIsCardio
-          ? ['替换动作', '上移', '下移']
-          : ['替换动作', '上移', '下移', '设置组间休息', '添加递减组']),
+          ? ['替换动作', '移动']
+          : ['替换动作', '移动', '设置组间休息', '添加递减组']),
         ...(moreExercise.supersetId ? ['解散超级组'] : []),
         '删除动作'
       ]
@@ -389,14 +510,17 @@ const SessionPage: React.FC = () => {
 
   const startRest = (seconds: number) => {
     if (!profile.restEnabled || !seconds) return;
-    setRest({ endAt: Date.now() + seconds * 1000, total: seconds });
+    const endAt = Date.now() + seconds * 1000;
+    setRest({ endAt, total: seconds });
     setRestMinimized(false);
+    setRestTimer({ endAt, total: seconds });
   };
 
   /** 结束间歇计时（手动完成 / 跳过时不再提醒） */
   const finishRest = () => {
     setRest(null);
     setRestMinimized(false);
+    clearRestTimer();
   };
 
   /** 调节间歇时长：±30 秒；减到 0 以内直接结束 */
@@ -407,7 +531,9 @@ const SessionPage: React.FC = () => {
       finishRest();
       return;
     }
-    setRest({ endAt, total: Math.max(5, rest.total + delta) });
+    const total = Math.max(5, rest.total + delta);
+    setRest({ endAt, total });
+    setRestTimer({ endAt, total });
   };
 
   /** 间歇剩余秒数与圆环进度 */
@@ -478,6 +604,8 @@ const SessionPage: React.FC = () => {
     items.forEach(({ exerciseId, variants, equipmentName }) =>
       addExerciseToActive(exerciseId, 3, profile.defaultRest || 90, variants, equipmentName)
     );
+    // 只关掉选择器：页面停留在点「添加动作」之前的位置，不跳到新动作
+    setPickerVisible(false);
   };
 
   const selectRestForExercise = (key: string, current: number) => {
@@ -506,20 +634,8 @@ const SessionPage: React.FC = () => {
       setReplaceKey(key);
       return;
     }
-    if (action === '上移') {
-      if (moreIndex === 0) {
-        showToast({ title: '已经是第一个动作', icon: 'none' });
-        return;
-      }
-      moveExerciseInActive(key, -1);
-      return;
-    }
-    if (action === '下移') {
-      if (moreIndex === (active?.exercises.length ?? 0) - 1) {
-        showToast({ title: '已经是最后一个动作', icon: 'none' });
-        return;
-      }
-      moveExerciseInActive(key, 1);
+    if (action === '移动') {
+      enterMoveMode(key);
       return;
     }
     if (action === '设置组间休息') {
@@ -543,6 +659,232 @@ const SessionPage: React.FC = () => {
         if (modalRes.confirm) removeExerciseFromActive(key);
       }
     });
+  };
+
+  /** 长按多久进入拖动 */
+  const LONG_PRESS_MS = 230;
+
+  /** 取触点纵向页面坐标：拖动时页面可以自然滚动，用 pageY 才能让卡片始终贴手 */
+  const touchPageY = (event: any): number | null => {
+    const touch = event?.touches?.[0] ?? event?.changedTouches?.[0];
+    if (!touch) return null;
+    if (typeof touch.pageY === 'number') return touch.pageY;
+    if (typeof touch.clientY === 'number') return touch.clientY;
+    return null;
+  };
+
+  /** 按超级组切块：同 supersetId 且连续的动作算一块，拖动时整块走 */
+  const buildDragBlocks = () => {
+    const list = active?.exercises ?? [];
+    const blocks: { start: number; end: number }[] = [];
+    list.forEach((item, index) => {
+      const last = blocks[blocks.length - 1];
+      if (item.supersetId && last && list[last.start].supersetId === item.supersetId) {
+        last.end = index;
+        return;
+      }
+      blocks.push({ start: index, end: index });
+    });
+    return blocks;
+  };
+
+  const clearLongPress = () => {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  };
+
+  useEffect(() => () => clearLongPress(), []);
+
+  /** 进入拖动：排序模式下卡片已全部折叠，直接量各块位置 */
+  const startDrag = (key: string, pageY: number) => {
+    const list = active?.exercises ?? [];
+    const blocks = buildDragBlocks();
+    const keyIndex = list.findIndex((item) => item.key === key);
+    const from = blocks.findIndex((block) => keyIndex >= block.start && keyIndex <= block.end);
+    if (from < 0) return;
+    const query = Taro.createSelectorQuery();
+    query.selectViewport().scrollOffset();
+    list.forEach((item) => query.select(`#ex-${item.key}`).boundingClientRect());
+    query.exec((res) => {
+      const scrollTop = (res?.[0] as any)?.scrollTop ?? 0;
+      const rects = ((res ?? []) as any[]).slice(1);
+      if (rects.length !== list.length || rects.some((rect) => !rect)) return;
+      const measured = blocks.map((block) => {
+        const top = rects[block.start].top + scrollTop;
+        const bottom = rects[block.end].bottom + scrollTop;
+        return { ...block, top, height: bottom - top, center: (top + bottom) / 2 };
+      });
+      setDragBlocks(measured);
+      setDragKey(key);
+      setDragFrom(from);
+      setDragTarget(from);
+      setDragOffset(0);
+      dragStartPageY.current = pageY;
+      dragOffsetRef.current = 0;
+      dragTargetRef.current = from;
+      lastMoveYRef.current = pageY;
+      vibrate();
+    });
+  };
+
+  const handleDragTouchStart = (exercise: SessionExercise, event: any) => {
+    if (!moveMode || dragKey || (active?.exercises.length ?? 0) < 2) return;
+    const pageY = touchPageY(event);
+    if (pageY === null) return;
+    clearLongPress();
+    pressStartRef.current = { key: exercise.key, pageY };
+    longPressTimer.current = setTimeout(() => {
+      longPressTimer.current = null;
+      const press = pressStartRef.current;
+      if (!press || press.key !== exercise.key) return;
+      startDrag(exercise.key, press.pageY);
+    }, LONG_PRESS_MS);
+  };
+
+  /** 根据手指位置更新拖动位移与目标位置（state 只用于渲染，判定用 ref，避免收起时读到旧值） */
+  const applyDragMove = (pageY: number) => {
+    if (!dragBlocks || dragFrom === null) return;
+    const delta = pageY - dragStartPageY.current;
+    dragOffsetRef.current = delta;
+    const draggedCenter = dragBlocks[dragFrom].center + delta;
+    let target = 0;
+    dragBlocks.forEach((block, index) => {
+      if (index !== dragFrom && block.center < draggedCenter) target += 1;
+    });
+    if (target !== dragTargetRef.current) {
+      dragTargetRef.current = target;
+      setDragTarget(target);
+      // 每跨过一个位置给一次轻震动，手感更明确
+      if (target !== dragFrom) vibrate();
+    }
+    setDragOffset(delta);
+  };
+
+  const handleDragTouchMove = (event: any) => {
+    const pageY = touchPageY(event);
+    if (pageY === null) return;
+    lastMoveYRef.current = pageY;
+    if (!dragKey) {
+      const press = pressStartRef.current;
+      if (press && Math.abs(pageY - press.pageY) > 12) {
+        clearLongPress();
+        pressStartRef.current = null;
+      }
+      return;
+    }
+    applyDragMove(pageY);
+  };
+
+  const finishDrag = () => {
+    clearLongPress();
+    pressStartRef.current = null;
+    // 松手前再按最后一次手指位置算一次，避免快速松手时目标位置还停在上一帧
+    applyDragMove(lastMoveYRef.current);
+    const from = dragFrom;
+    const target = dragTargetRef.current;
+    const list = active?.exercises ?? [];
+    if (dragKey && dragBlocks && from !== null && target !== null && target !== from) {
+      const blockKeys = dragBlocks.map((block) =>
+        list.slice(block.start, block.end + 1).map((item) => item.key)
+      );
+      const [moved] = blockKeys.splice(from, 1);
+      blockKeys.splice(target, 0, moved);
+      reorderExercisesInActive(blockKeys.flat());
+      vibrate();
+    }
+    setDragKey(null);
+    setDragBlocks(null);
+    setDragFrom(null);
+    setDragTarget(null);
+    setDragOffset(0);
+    dragTargetRef.current = null;
+  };
+
+  const handleDragTouchEnd = () => {
+    if (dragKey) {
+      finishDrag();
+      return;
+    }
+    clearLongPress();
+    pressStartRef.current = null;
+  };
+
+  /** 进入排序模式：全部折叠、长按拖动；seedKey 是入口动作，默认标橙框引导 */
+  const enterMoveMode = (seedKey: string) => {
+    setMoreKey(null);
+    setMoveSeedKey(seedKey);
+    setMoveMode(true);
+    vibrate();
+  };
+
+  const exitMoveMode = () => {
+    const seedKey = moveSeedKey;
+    setMoveMode(false);
+    setMoveSeedKey(null);
+    setDragKey(null);
+    setDragBlocks(null);
+    setDragFrom(null);
+    setDragTarget(null);
+    setDragOffset(0);
+    dragTargetRef.current = null;
+    // 排序完默认回到从哪个动作点进来的那一条，接着看它
+    if (seedKey) {
+      setFocusKey(seedKey);
+      // 等折叠行换回完整卡片后再定位，避免量到旧的紧凑行
+      setTimeout(() => pageScrollTo({ selector: `#ex-${seedKey}`, duration: 250 }), 120);
+    }
+  };
+
+  /** 卡片在拖动/让位时的位移 */
+  const cardDragStyle = (index: number): React.CSSProperties | undefined => {
+    if (!dragKey || dragFrom === null || !dragBlocks) return undefined;
+    const blockIndex = dragBlocks.findIndex((block) => index >= block.start && index <= block.end);
+    if (blockIndex < 0) return undefined;
+    const dragged = blockIndex === dragFrom;
+    const moved = dragBlocks[dragFrom];
+    const gaps = dragBlocks
+      .slice(1)
+      .map((block, i) => block.top - (dragBlocks[i].top + dragBlocks[i].height))
+      .filter((gap) => gap > 0);
+    const gap = gaps.length ? Math.min(...gaps) : 0;
+    let offset = 0;
+    if (dragged) {
+      offset = dragOffset;
+    } else if (dragTarget !== null) {
+      if (dragFrom < dragTarget && blockIndex > dragFrom && blockIndex <= dragTarget) {
+        offset = -(moved.height + gap);
+      } else if (dragFrom > dragTarget && blockIndex >= dragTarget && blockIndex < dragFrom) {
+        offset = moved.height + gap;
+      }
+    }
+    if (!dragged && offset === 0) return undefined;
+    return {
+      // 被拖的行不加缩放，避免起身时“弹”一下；高亮由样式过渡淡入
+      transform: `translate3d(0, ${offset}px, 0)`,
+      transition: dragged ? 'none' : 'transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1)',
+      ...(dragged
+        ? {
+            position: 'relative' as const,
+            zIndex: 30,
+            boxShadow: '0 8px 20px rgba(0, 0, 0, 0.5)'
+          }
+        : {})
+    };
+  };
+
+  /** 拖动中：按当前目标位置推算出松手后落在第几个动作 */
+  const dragLandingIndex = (): number | null => {
+    if (dragFrom === null || dragTarget === null || !dragBlocks) return null;
+    const sizes = dragBlocks.map((block) => block.end - block.start + 1);
+    const order = dragBlocks.map((_, index) => index);
+    const [moved] = order.splice(dragFrom, 1);
+    order.splice(dragTarget, 0, moved);
+    const position = order.indexOf(dragFrom);
+    let count = 0;
+    for (let i = 0; i < position; i += 1) count += sizes[order[i]];
+    return count + 1;
   };
 
   /** 选完某个动作的感受：自动推进到下一个动作 */
@@ -580,6 +922,8 @@ const SessionPage: React.FC = () => {
           // 先按「难度 + 完成度 + 相对强度」算分，保存后到计划详情页展示系统评价
           const rating = sessionRating(active, sessions);
           if (rating) patchActiveMeta({ feelScore: rating.score, feelScoreMax: 100 });
+          // 结束前先标记：finishActive 会同步把 active 清空，标记后渲染层不再回退到空态，避免闪屏
+          finishingRef.current = true;
           const finished = finishActive();
           if (!finished) return;
           if (finished.planId) {
@@ -632,20 +976,12 @@ const SessionPage: React.FC = () => {
     });
   };
 
-  const handleDiscard = () => {
-    showModal({
-      title: '放弃训练',
-      content: '放弃后本次训练内容不会被保存，确定吗？',
-      confirmColor: '#f8736a',
-      success: (res) => {
-        if (!res.confirm) return;
-        discardActive();
-        navigateBack();
-      }
-    });
-  };
 
   if (!active) {
+    // 结束训练的跳转瞬间：保持当前页面背景，不闪现「没有进行中的训练」空态
+    if (finishingRef.current) {
+      return <View className={classnames(styles.page, themeClass)} />;
+    }
     return (
       <View className={classnames(styles.page, themeClass)}>
         <View className={styles.emptyWrap}>
@@ -662,7 +998,7 @@ const SessionPage: React.FC = () => {
   }
 
   return (
-    <View className={styles.page} onTouchStart={markActive}>
+    <View className={classnames(styles.page, themeClass)} onTouchStart={markActive}>
       {/* 任一浮层打开时锁住页面滚动，避免滑动遮罩/缝隙把底下的画布一起滚 */}
       <ScrollLock
         lock={
@@ -672,6 +1008,7 @@ const SessionPage: React.FC = () => {
           idleAlert ||
           supersetOpen ||
           !!moreKey ||
+          moveMode ||
           (!!rest && !restMinimized)
         }
       />
@@ -729,9 +1066,12 @@ const SessionPage: React.FC = () => {
                   value={active.calories !== undefined ? String(active.calories) : ''}
                   placeholder="kcal"
                   placeholderStyle="color:#4a4a55"
-                  onInput={(event) =>
-                    patchActiveMeta({ calories: parseInt(event.detail.value, 10) || 0 })
-                  }
+                  onInput={(event) => {
+                    const value = parseInt(event.detail.value, 10);
+                    patchActiveMeta({
+                      calories: Number.isFinite(value) && value > 0 ? value : undefined
+                    });
+                  }}
                 />
               </View>
               <View className={styles.summaryStat}>
@@ -762,7 +1102,7 @@ const SessionPage: React.FC = () => {
               </View>
               <View className={styles.summaryStat}>
                 <Text className={styles.summaryStatLabel}>总组数</Text>
-                <Text className={classnames(styles.summaryStatValue, styles.summaryStatAccent)}>
+                <Text className={styles.summaryStatValue}>
                   {doneSets}
                   <Text className={styles.summaryStatUnit}>
                     /{totalSets}
@@ -799,8 +1139,8 @@ const SessionPage: React.FC = () => {
           const isCardio = info?.muscle === 'cardio';
           /** 有氧动作名：决定要显示哪些附加字段（配速 / 坡度 / 阻力） */
           const cardioName = info?.name ?? '';
-          // 当前正在进行的动作：展开 + 橙色边框；其余折叠成只显示动作名
-          const isCurrent = exercise.key === currentKey;
+          // 当前正在进行的动作：展开 + 橙色边框；排序模式下全部折叠
+          const isCurrent = exercise.key === currentKey && !moveMode;
           const doneCount = exercise.sets.filter((set) => set.done).length;
           const finished = isExerciseFinished(exercise);
           const feelOption = getFeelOption(exercise.feel);
@@ -821,29 +1161,71 @@ const SessionPage: React.FC = () => {
           const dumbbellLoad = isDumbbellExercise(info ? info.name : '', baseVariants);
           // 当前动作不显示摘要文案（下面就是组表头，避免卡片太挤）；其余显示进度
           const superset = exercise.supersetId ? supersetMap[exercise.supersetId] : '';
-          const metaText = isCardio
-            ? feelOption
-              ? `${feelOption.emoji} ${feelOption.desc}`
-              : '填时长 / 距离'
+          // 折叠行只保留 x/x 进度，放在变式标签下面；训练感受单独挪到右侧训练部位下面
+          const progressText = isCardio
+            ? '填时长 / 距离'
             : isCurrent
               ? ''
-              : feelOption
-                ? `已完成 ${doneCount}/${exercise.sets.length} 组 · ${feelOption.emoji} ${feelOption.label}`
-                : `待进行 · ${doneCount}/${exercise.sets.length} 组`;
+              : `${feelOption ? '已完成' : '待完成'} ${doneCount}/${exercise.sets.length} 组`;
+          // 排序模式：用轻量紧凑行代替完整动作卡，渲染更轻、拖动更跟手
+          if (moveMode) {
+            return (
+              <View
+                key={exercise.key}
+                id={`ex-${exercise.key}`}
+                className={classnames(
+                  styles.sortRow,
+                  moveSeedKey === exercise.key && !dragKey && styles.sortRowSeed,
+                  dragKey === exercise.key && styles.sortRowDragging
+                )}
+                style={cardDragStyle(index)}
+                onTouchStart={(event) => handleDragTouchStart(exercise, event)}
+                onTouchMove={handleDragTouchMove}
+                onTouchEnd={handleDragTouchEnd}
+                onTouchCancel={handleDragTouchEnd}
+              >
+                <Text className={styles.sortGrip}>⠿</Text>
+                <View className={styles.sortIndexWrap}>
+                  <Text className={styles.sortIndex}>{index + 1}</Text>
+                </View>
+                <Text className={styles.sortName} numberOfLines={1}>
+                  {exercise.supersetId ? `${superset} · ${info?.name ?? '动作'}` : info?.name ?? '动作'}
+                </Text>
+                <Text className={styles.sortMeta}>
+                  {isCardio ? '有氧' : `${exercise.sets.length} 组`}
+                </Text>
+              </View>
+            );
+          }
           return (
             <View
               key={exercise.key}
               id={`ex-${exercise.key}`}
               className={classnames(
                 styles.exerciseCard,
-                isCurrent ? styles.exerciseCardActive : styles.exerciseCardCollapsed
+                isCurrent ? styles.exerciseCardActive : styles.exerciseCardCollapsed,
+                dragKey === exercise.key && styles.exerciseCardDragging
               )}
+              style={cardDragStyle(index)}
+              onTouchStart={(event) => handleDragTouchStart(exercise, event)}
+              onTouchMove={handleDragTouchMove}
+              onTouchEnd={handleDragTouchEnd}
+              onTouchCancel={handleDragTouchEnd}
               onClick={() => {
+                // 排序模式 / 拖动中不响应展开
+                if (moveMode || dragKey) return;
                 // 收起状态：点卡片任意地方都能展开
                 if (!isCurrent) setFocusKey(exercise.key);
               }}
             >
-              <View className={styles.exerciseHeader}>
+              <View
+                className={styles.exerciseHeader}
+                onClick={() => {
+                  if (moveMode || dragKey) return;
+                  // 点整行只负责展开，不打开标签编辑，避免误点；编辑只走动作名和标签
+                  if (!isCurrent) setFocusKey(exercise.key);
+                }}
+              >
                 <View className={styles.orderBadge}>
                   <Text className={styles.orderBadgeText}>{index + 1}</Text>
                 </View>
@@ -901,8 +1283,10 @@ const SessionPage: React.FC = () => {
                         ) : null}
                       </View>
                     ) : null}
-                    {metaText ? <Text className={styles.exerciseMetaText}>{metaText}</Text> : null}
                   </View>
+                  {progressText ? (
+                    <Text className={styles.exerciseMetaText}>{progressText}</Text>
+                  ) : null}
                 </View>
                 {/* 右侧竖排：超级组 / 训练部位在最上面，和「···」右边缘对齐 */}
                 <View className={styles.exerciseSide}>
@@ -916,21 +1300,46 @@ const SessionPage: React.FC = () => {
                       className={styles.exerciseSideTag}
                     />
                   ) : null}
-                  {isCurrent ? (
-                    <View className={styles.exerciseActions}>
+                  {/* 完成状态：挂在训练部位下面，和计划详情 / 复盘的位置一致 */}
+                  {feelOption ? (
+                    <View
+                      className={styles.exerciseFeel}
+                      style={{ backgroundColor: withAlpha(feelOption.color, 0.16) }}
+                    >
                       <View
-                        className={styles.iconBtn}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          openExerciseMore(exercise.key);
-                        }}
-                      >
-                        <Text className={styles.iconBtnText}>···</Text>
-                      </View>
+                        className={styles.exerciseFeelDot}
+                        style={{ backgroundColor: feelOption.color }}
+                      />
+                      <Text className={styles.exerciseFeelText} style={{ color: feelOption.color }}>
+                        {feelOption.label}
+                      </Text>
                     </View>
                   ) : null}
+                  {/* 折叠状态也保留「···」：位置和展开时一致，挂在训练部位下面 */}
+                  <View className={styles.exerciseActions}>
+                    <View
+                      className={styles.iconBtn}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        openExerciseMore(exercise.key);
+                      }}
+                    >
+                      <Text className={styles.iconBtnText}>···</Text>
+                    </View>
+                  </View>
                 </View>
               </View>
+
+              {copyUndo?.key === exercise.key ? (
+                <View className={styles.copyAppliedBar} onClick={(event) => event.stopPropagation()}>
+                  <Text className={styles.copyAppliedText} numberOfLines={1}>
+                    ✓ 已沿用 {copyUndo.dateLabel} 的{info?.name ?? '动作'}安排
+                  </Text>
+                  <Text className={styles.copyUndo} onClick={undoExerciseHistory}>
+                    撤回
+                  </Text>
+                </View>
+              ) : null}
 
               {!isCurrent ? null : (
                 <>
@@ -1088,7 +1497,9 @@ const SessionPage: React.FC = () => {
                         : dumbbellLoad
                           ? '重量（单只）'
                           : addedMode
-                            ? '自重+负重(kg)'
+                            ? profile.weight
+                              ? `${profile.weight}+负重(kg)`
+                              : '负重(kg)'
                             : '重量(kg)'}
                     </Text>
                     <Text className={styles.headTimes} />
@@ -1223,10 +1634,6 @@ const SessionPage: React.FC = () => {
         </View>
       )}
 
-      <View className={styles.giveUp} onClick={handleDiscard}>
-        <Text className={styles.giveUpText}>放弃本次训练</Text>
-      </View>
-
       {rest ? (
         restMinimized ? (
           <View className={styles.restBar}>
@@ -1288,13 +1695,37 @@ const SessionPage: React.FC = () => {
         )
       ) : null}
 
-      <View className={styles.bottomBar}>
-        <View className={classnames(styles.bottomBtn, styles.bottomBtnGhost)} onClick={() => setPickerVisible(true)}>
-          <Text className={styles.bottomBtnTextGhost}>添加动作</Text>
-        </View>
-        <View className={classnames(styles.bottomBtn, styles.bottomBtnPrimary)} onClick={handleFinish}>
-          <Text className={styles.bottomBtnTextPrimary}>结束训练</Text>
-        </View>
+      {/* 排序模式下「添加动作 / 结束训练」用不上，整条底栏换成拖动提示 + 完成 */}
+      <View className={classnames(styles.bottomBar, moveMode && styles.bottomBarMove)}>
+        {moveMode ? (
+          <>
+            <View className={styles.moveBarInfo}>
+              <View className={styles.moveBarIcon}>
+                <Text className={styles.moveBarIconText}>⠿</Text>
+              </View>
+              <View className={styles.moveBarTextBox}>
+                <Text className={styles.moveBarText}>
+                  {dragKey ? `松手放到第 ${dragLandingIndex() ?? '—'} 位` : '按住动作上下拖动'}
+                </Text>
+                <Text className={styles.moveBarSub}>
+                  {dragKey ? '继续拖动可调整位置' : '松手即保存，点「完成」退出'}
+                </Text>
+              </View>
+            </View>
+            <View className={styles.moveBarDone} onClick={exitMoveMode}>
+              <Text className={styles.moveBarDoneText}>完成</Text>
+            </View>
+          </>
+        ) : (
+          <>
+            <View className={classnames(styles.bottomBtn, styles.bottomBtnGhost)} onClick={() => setPickerVisible(true)}>
+              <Text className={styles.bottomBtnTextGhost}>添加动作</Text>
+            </View>
+            <View className={classnames(styles.bottomBtn, styles.bottomBtnPrimary)} onClick={handleFinish}>
+              <Text className={styles.bottomBtnTextPrimary}>结束训练</Text>
+            </View>
+          </>
+        )}
       </View>
 
       <ExercisePicker

@@ -7,7 +7,8 @@ import { MUSCLE_COLORS, MUSCLE_GROUPS } from '@/constants';
 import { exerciseMuscleTag, getExerciseById } from '@/store/useExerciseStore';
 import { usePlanStore } from '@/store/usePlanStore';
 import { useBodyStore } from '@/store/useBodyStore';
-import { groupSessionsByDate } from '@/utils/workout';
+import { useProfileStore } from '@/store/useProfileStore';
+import { groupSessionsByDate, sessionEffectiveCalories } from '@/utils/workout';
 import { hasDiet, dayTotals, type DietTotals } from '@/utils/diet';
 import styles from './index.module.scss';
 
@@ -152,21 +153,23 @@ const TrainingCalendar: React.FC<TrainingCalendarProps> = ({
   const plans = usePlanStore((state) => state.plans);
   /** 体重单位：公斤 / 斤（和体重维度页保持一致） */
   const bodyUnit = useBodyStore((state) => state.bodyUnit);
+  const profile = useProfileStore((state) => state.profile);
 
   // 有计划按计划设定日期展示，自由训练按实际训练日期展示
   const byDate = useMemo(() => groupSessionsByDate(sessions, plans), [sessions, plans]);
   const todayKey = dayjs().format('YYYY-MM-DD');
 
-  /** 每天的运动消耗（手填热量），算「还可以吃」时加到目标里 */
+  /** 每天的运动消耗：填了实际值用它，没填用系统预估顶上 */
   const burnByDate = useMemo(() => {
     const map: Record<string, number> = {};
     sessions.forEach((session) => {
-      if (!session.calories) return;
+      const kcal = sessionEffectiveCalories(session, profile.weight ?? 0, profile.gender);
+      if (kcal <= 0) return;
       const key = dayjs(session.startedAt).format('YYYY-MM-DD');
-      map[key] = (map[key] ?? 0) + session.calories;
+      map[key] = (map[key] ?? 0) + kcal;
     });
     return map;
-  }, [sessions]);
+  }, [sessions, profile.weight, profile.gender]);
 
   /** 每天的力量主部位 + 独立有氧，按实际完成组数计算 */
   const musclesByDate = useMemo(() => {
@@ -205,14 +208,36 @@ const TrainingCalendar: React.FC<TrainingCalendarProps> = ({
     [cells, cursorWeek]
   );
 
-  /** 已排期但还没练的计划：按计划开始日期归档，用来在日历上提前显示“要练什么” */
-  const plannedByDate = useMemo(() => {
-    const map: Record<string, MuscleGroup[]> = {};
+  /**
+   * 已排期但还没练的计划：
+   * - 单日计划：只在 startDate 显示
+   * - 导入的循环计划：从 startDate 起按 cycle 循环排到 endDate
+   * 同一天已经有训练记录时，以实际记录为准。
+   */
+  const { plannedByDate, restByDate } = useMemo(() => {
+    const planned: Record<string, MuscleGroup[]> = {};
+    const rest: Record<string, boolean> = {};
+    /** 同一批导入的计划归到一组，记下这组覆盖的日期范围 */
+    const groups: Record<string, { start: dayjs.Dayjs; end: dayjs.Dayjs }> = {};
+
+    const mergeMuscles = (key: string, muscles: MuscleGroup[]) => {
+      const merged = new Set([...(planned[key] ?? []), ...muscles]);
+      planned[key] = MUSCLE_GROUPS.filter((muscle) => merged.has(muscle));
+    };
+
     plans.forEach((plan) => {
-      if (!plan.startDate || !plan.exercises.length) return;
-      if (!dayjs(plan.startDate).isValid()) return;
-      // 同一天已经有训练记录时，以实际记录为准
-      if (byDate[plan.startDate]) return;
+      if (!plan.startDate) return;
+      const start = dayjs(plan.startDate);
+      if (!start.isValid()) return;
+
+      // 手动标记的休息日：只在当天显示「休」
+      if (plan.restDay) {
+        if (!byDate[plan.startDate]) rest[plan.startDate] = true;
+        return;
+      }
+
+      if (!plan.exercises.length) return;
+
       const seen = new Set<MuscleGroup>();
       plan.exercises.forEach((item) => {
         const info = getExerciseById(item.exerciseId);
@@ -220,11 +245,44 @@ const TrainingCalendar: React.FC<TrainingCalendarProps> = ({
       });
       const muscles = MUSCLE_GROUPS.filter((muscle) => seen.has(muscle));
       if (!muscles.length) return;
-      // 同一天多个未练计划：合并部位
-      const merged = new Set([...(map[plan.startDate] ?? []), ...muscles]);
-      map[plan.startDate] = MUSCLE_GROUPS.filter((muscle) => merged.has(muscle));
+
+      // 循环排期：每个训练日按固定间隔出现，直到结束日期
+      if (plan.cycle && plan.endDate) {
+        const end = dayjs(plan.endDate);
+        if (!end.isValid()) return;
+        const total = end.diff(start, 'day');
+        const groupKey = `${plan.startDate}|${plan.endDate}|${plan.cycle.cycleDays}`;
+        groups[groupKey] = groups[groupKey] ?? { start, end };
+        for (let offset = plan.cycle.offset; offset <= total; offset += plan.cycle.cycleDays) {
+          const key = start.add(offset, 'day').format('YYYY-MM-DD');
+          if (byDate[key]) continue;
+          mergeMuscles(key, muscles);
+        }
+        return;
+      }
+
+      if (byDate[plan.startDate]) return;
+      mergeMuscles(plan.startDate, muscles);
     });
-    return map;
+
+    // 排期窗口内没有安排动作的日子 = 休息日（休息就显示「休」）
+    const groupList = Object.values(groups);
+    if (groupList.length) {
+      let windowStart = groupList[0].start;
+      let windowEnd = groupList[0].end;
+      groupList.forEach((group) => {
+        if (group.start.isBefore(windowStart)) windowStart = group.start;
+        if (group.end.isAfter(windowEnd)) windowEnd = group.end;
+      });
+      const total = windowEnd.diff(windowStart, 'day');
+      for (let dayOffset = 0; dayOffset <= total; dayOffset += 1) {
+        const key = windowStart.add(dayOffset, 'day').format('YYYY-MM-DD');
+        if (byDate[key] || planned[key]) continue;
+        rest[key] = true;
+      }
+    }
+
+    return { plannedByDate: planned, restByDate: rest };
   }, [plans, byDate]);
 
   /** 三个 tab 通用：整周都没有记录/计划的行不占下面的位置，只显示日期 */
@@ -234,14 +292,14 @@ const TrainingCalendar: React.FC<TrainingCalendarProps> = ({
       const key = cell.format('YYYY-MM-DD');
       const hasContent =
         tab === 'training'
-          ? !!byDate[key] || !!plannedByDate[key]
+          ? !!byDate[key] || !!plannedByDate[key] || !!restByDate[key]
           : tab === 'diet'
             ? hasDiet(dietDays[key])
             : bodyRecords.some((record) => record.date === key);
       if (hasContent) flags[Math.floor(index / 7)] = true;
     });
     return flags;
-  }, [cells, byDate, plannedByDate, tab, dietDays, bodyRecords]);
+  }, [cells, byDate, plannedByDate, restByDate, tab, dietDays, bodyRecords]);
 
   /** 当前显示范围内的训练天数（周视图算本周，月视图算本月） */
   const periodCount = useMemo(
@@ -394,6 +452,12 @@ const TrainingCalendar: React.FC<TrainingCalendarProps> = ({
           /** 只有排期、还没练的计划：用描边标记，和已练的实心块区分开 */
           const plannedMuscles =
             tab === 'training' && !hasTraining ? (plannedByDate[dateKey] ?? []) : [];
+          /** 循环排期里的休息日：没有训练记录、也没有安排动作 */
+          const isRest =
+            tab === 'training' &&
+            !hasTraining &&
+            !plannedMuscles.length &&
+            !!restByDate[dateKey];
           const planMarks = plannedMuscles.slice(0, MAX_PLAN_MARKS);
           const hasPlan = planMarks.length > 0;
           /** 整周没内容的行只显示日期，不占下面标记的位置 */
@@ -489,6 +553,12 @@ const TrainingCalendar: React.FC<TrainingCalendarProps> = ({
                   {plannedMuscles.length > planMarks.length ? (
                     <Text className={styles.markMore}>+{plannedMuscles.length - planMarks.length}</Text>
                   ) : null}
+                </View>
+              ) : isRest ? (
+                <View className={styles.marks}>
+                  <View className={classnames(styles.mark, styles.markRest)}>
+                    <Text className={styles.markRestText}>休</Text>
+                  </View>
                 </View>
               ) : null}
             </View>

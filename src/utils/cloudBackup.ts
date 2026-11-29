@@ -152,7 +152,7 @@ export async function uploadCloudBackup(): Promise<CloudBackupMeta> {
   const createdAt = Date.now();
   const meta: CloudBackupMeta = {
     backupId: `b${createdAt}`,
-    name: `fitlog-backup-${dayjs(createdAt).format('YYYYMMDD-HHmm')}`,
+    name: `rixunji-backup-${dayjs(createdAt).format('YYYYMMDD-HHmm')}`,
     createdAt,
     summary: summarize(payload.data),
     size: text.length,
@@ -293,7 +293,7 @@ export async function downloadCloudBackup(backupId: string): Promise<BackupPaylo
     const message = (error as Error)?.message;
     if (
       message === '这份备份已经不存在了' ||
-      message === '这不是练记的备份文件' ||
+      message === '这不是日训记的备份文件' ||
       message === '备份内容不完整' ||
       message === '文件内容不是有效的 JSON'
     ) {

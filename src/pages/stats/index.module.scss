@@ -53,6 +53,49 @@
 }
 
 /* 个人最佳 PR */
+/* 趋势图槽位：新图从 0 高度展开、旧图同时收回，列表平滑推移而不是瞬间跳位 */
+.prTrendSlot {
+  overflow: hidden;
+  max-height: 0;
+  opacity: 0;
+  /* 高度变化时不让浏览器做滚动锚定，否则会和动画互相拉扯 */
+  overflow-anchor: none;
+}
+
+/**
+ * 展开和收回必须用完全相同的时长与缓动：
+ * 这样两张图的高度相加恒等于一张图的高度，切换时图下面的内容不会先被撑高再回弹。
+ */
+.prTrendSlotOpen {
+  animation: prTrendIn 240ms ease-out both;
+}
+
+.prTrendSlotClose {
+  animation: prTrendOut 240ms ease-out both;
+}
+
+@keyframes prTrendIn {
+  from {
+    max-height: 0;
+    opacity: 0;
+  }
+  to {
+    max-height: 220px;
+    opacity: 1;
+  }
+}
+
+@keyframes prTrendOut {
+  from {
+    max-height: 220px;
+    opacity: 1;
+  }
+  to {
+    max-height: 0;
+    opacity: 0;
+  }
+}
+
 .prRow {
   display: flex;
   align-items: center;

@@ -1,7 +1,8 @@
-﻿﻿﻿﻿﻿﻿﻿﻿﻿import React, { useEffect, useMemo, useState } from 'react';
+﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿import React, { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Image, ScrollView } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { navigateTo } from '@/utils/taro';
+import { loadJSON, saveJSON, STORAGE_KEYS } from '@/utils/storage';
 import dayjs from 'dayjs';
 import classnames from 'classnames';
 import { MEAL_KEYS, MEAL_LABELS, MUSCLE_COLORS, MUSCLE_GROUPS, MUSCLE_LABELS, SNACK_KEYS } from '@/constants';
@@ -29,9 +30,10 @@ import {
   computePrs,
   oneRmTrend,
   planFromSession,
-  recentDaysVolume
+  recentDaysVolume,
+  sessionEffectiveCalories
 } from '@/utils/workout';
-import type { PrItem } from '@/utils/workout';
+import type { OneRmPoint, PrItem } from '@/utils/workout';
 import {
   defaultVariants,
   reconcileVariants,
@@ -84,8 +86,18 @@ const StatsPage: React.FC = () => {
   const [snackOpen, setSnackOpen] = useState<boolean>(false);
   /** PR 趋势图当前选中的动作；默认跟随 1RM 最高的那一项 */
   const [prPick, setPrPick] = useState<string | null>(null);
-  /** 已生效的 PR 动作筛选；null 表示全部 */
-  const [prSelectedIds, setPrSelectedIds] = useState<string[] | null>(null);
+  /** 收起动画期间保留上一张图（动作名 + 数据快照），否则旧图会瞬间消失 */
+  const [prClosing, setPrClosing] = useState<{
+    key: string;
+    name: string;
+    points: OneRmPoint[];
+  } | null>(null);
+  /** 收起动画结束就清掉快照，时长和 SCSS 里的 prTrendOut 保持一致 */
+  const prCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** 已生效的 PR 动作筛选；null 表示全部。首次进入读上次的选择 */
+  const [prSelectedIds, setPrSelectedIds] = useState<string[] | null>(() =>
+    loadJSON<string[] | null>(STORAGE_KEYS.prFilter, null)
+  );
   /** 筛选弹层里的草稿，确认后才替换已生效值 */
   const [prDraftIds, setPrDraftIds] = useState<string[]>([]);
   const [prFilterOpen, setPrFilterOpen] = useState(false);
@@ -102,20 +114,27 @@ const StatsPage: React.FC = () => {
     };
   }, [prFilterOpen]);
 
+  /** 离开页面时清掉收起动画的定时器 */
+  useEffect(
+    () => () => {
+      if (prCloseTimer.current) clearTimeout(prCloseTimer.current);
+    },
+    []
+  );
+
   const dietTarget = useMemo(
     () => resolveDietTarget(profile, customTarget),
     [profile, customTarget]
   );
   const todayKey = dayjs().format('YYYY-MM-DD');
-  /** 选中日期运动消耗：汇总该日期已结束训练里手填的 calories */
+  /** 选中日期运动消耗：填了实际值用它，没填用系统预估顶上 */
   const todayBurn = useMemo(
     () =>
       sessions.reduce((sum, session) => {
-        if (!session.calories) return sum;
         if (dayjs(session.startedAt).format('YYYY-MM-DD') !== todayKey) return sum;
-        return sum + session.calories;
+        return sum + sessionEffectiveCalories(session, profile.weight ?? 0, profile.gender);
       }, 0),
-    [sessions, todayKey]
+    [sessions, todayKey, profile.weight, profile.gender]
   );
   const todayDiet = dietDays[todayKey];
   const todayTotals = useMemo(() => dayTotals(todayDiet), [todayDiet]);
@@ -177,17 +196,26 @@ const StatsPage: React.FC = () => {
   const maxVolume = Math.max(...days.map((item) => item.volume), 1);
   const weekVolume = days.reduce((sum, item) => sum + item.volume, 0);
   const prs = useMemo(() => computePrs(sessions), [sessions]);
+  /**
+   * 用户上次筛过的动作：如果这些动作已经不再产生 PR（动作删了 / 记录清空），
+   * 自动回退到「全部」，避免看到空列表。
+   */
+  const activePrIds = useMemo(() => {
+    if (!prSelectedIds) return null;
+    const alive = prSelectedIds.filter((key) => prs.some((item) => item.key === key));
+    return alive.length ? alive : null;
+  }, [prSelectedIds, prs]);
   /** 先过滤完整 PR，再决定展示列表，不能只在前十项里筛选 */
   const filteredPrs = useMemo(
     () =>
-      prSelectedIds === null
+      activePrIds === null
         ? prs
-        : prs.filter((item) => prSelectedIds.includes(item.key)),
-    [prs, prSelectedIds]
+        : prs.filter((item) => activePrIds.includes(item.key)),
+    [prs, activePrIds]
   );
   const visiblePrs = useMemo(
-    () => (prSelectedIds === null ? filteredPrs.slice(0, 10) : filteredPrs),
-    [filteredPrs, prSelectedIds]
+    () => (activePrIds === null ? filteredPrs.slice(0, 10) : filteredPrs),
+    [filteredPrs, activePrIds]
   );
   const prMuscles = useMemo(
     () => MUSCLE_GROUPS.filter((group) => prs.some((pr) => pr.muscle === group)),
@@ -239,9 +267,23 @@ const StatsPage: React.FC = () => {
   };
 
   const openPrFilter = () => {
-    setPrDraftIds(prSelectedIds ?? prs.map((pr) => pr.key));
+    setPrDraftIds(activePrIds ?? prs.map((pr) => pr.key));
     setPrMuscle('all');
     setPrFilterOpen(true);
+  };
+
+  /**
+   * 点 PR 行切换动作：趋势图始终在选中动作名称的上方。
+   * 新图从 0 高度展开、旧图同时收回，列表是平滑推移，不会瞬间跳位。
+   */
+  const pickPr = (key: string) => {
+    if (key === activePr?.key) return;
+    if (activePr) {
+      setPrClosing({ key: activePr.key, name: activePrTitle, points: prTrend });
+    }
+    setPrPick(key);
+    if (prCloseTimer.current) clearTimeout(prCloseTimer.current);
+    prCloseTimer.current = setTimeout(() => setPrClosing(null), 260);
   };
 
   const togglePrDraft = (key: string) => {
@@ -254,7 +296,10 @@ const StatsPage: React.FC = () => {
     if (!prDraftIds.length) return;
     // 全选相当于清除筛选，恢复默认的前十项视图
     const showAll = prDraftIds.length === prs.length;
-    setPrSelectedIds(showAll ? null : [...prDraftIds]);
+    const next = showAll ? null : [...prDraftIds];
+    setPrSelectedIds(next);
+    // 存下来，下次进日历沿用这次的选择
+    saveJSON(STORAGE_KEYS.prFilter, next);
     if (showAll) setPrPick(null);
     setPrFilterOpen(false);
   };
@@ -565,24 +610,24 @@ const StatsPage: React.FC = () => {
                 <Text className={styles.sectionTitle}>个人最佳 PR</Text>
                 <View className={styles.prHeadSide}>
                   <Text className={styles.sectionExtra}>
-                    {prSelectedIds === null
+                    {activePrIds === null
                       ? `共 ${prs.length} 项 · 按预估 1RM`
                       : `${filteredPrs.length} / ${prs.length} 项`}
                   </Text>
                   <View
                     className={classnames(
                       styles.prFilterButton,
-                      prSelectedIds !== null && styles.prFilterButtonOn
+                      activePrIds !== null && styles.prFilterButtonOn
                     )}
                     onClick={openPrFilter}
                   >
                     <Text
                       className={classnames(
                         styles.prFilterButtonText,
-                        prSelectedIds !== null && styles.prFilterButtonTextOn
+                        activePrIds !== null && styles.prFilterButtonTextOn
                       )}
                     >
-                      {prSelectedIds === null ? '筛选' : `已筛选 ${filteredPrs.length}`}
+                      {activePrIds === null ? '筛选' : `已筛选 ${filteredPrs.length}`}
                     </Text>
                     <Text
                       className={classnames(
@@ -596,51 +641,63 @@ const StatsPage: React.FC = () => {
                 </View>
               </View>
 
-              {/* PR 趋势：点下面任意一项切换动作，点图上的日期看当天计划 */}
-              {activePr ? (
-                <PrTrendChart
-                  name={activePrTitle}
-                  points={prTrend}
-                  onPickPoint={(point) => openPrPoint(point.sessionId)}
-                />
-              ) : null}
+              {/* PR 趋势：渲染在选中动作名称的上方，展开/收起走高度动画，切换不跳位 */}
               {visiblePrs.map((pr) => {
                 const labels = prVariantLabels(pr);
                 const on = pr.key === activePr?.key;
+                const closing = !on && prClosing?.key === pr.key;
                 return (
-                  <View
-                    key={pr.key}
-                    className={classnames(styles.prRow, on && styles.prRowOn)}
-                    onClick={() => setPrPick(pr.key)}
-                  >
-                    <View className={styles.prMain}>
-                      <View className={styles.prNameRow}>
-                        <Text className={styles.prName}>{prNameOf(pr)}</Text>
-                        {labels.length ? (
-                          <Text className={styles.prVariantTag}>{labels.join(' · ')}</Text>
-                        ) : null}
+                  <Fragment key={pr.key}>
+                    {on && activePr ? (
+                      <View className={classnames(styles.prTrendSlot, styles.prTrendSlotOpen)}>
+                        <PrTrendChart
+                          name={activePrTitle}
+                          points={prTrend}
+                          onPickPoint={(point) => openPrPoint(point.sessionId)}
+                        />
                       </View>
-                      <View className={styles.prMeta}>
-                        <MuscleTag muscle={pr.muscle} />
-                        <Text className={styles.prDate}>{dayLabel(pr.achievedAt)}达成</Text>
+                    ) : closing && prClosing ? (
+                      <View className={classnames(styles.prTrendSlot, styles.prTrendSlotClose)}>
+                        <PrTrendChart
+                          name={prClosing.name}
+                          points={prClosing.points}
+                          onPickPoint={(point) => openPrPoint(point.sessionId)}
+                        />
                       </View>
-                    </View>
-                    <View className={styles.prValue}>
-                      <View className={styles.prValueMain}>
-                        <Text className={styles.prLabel}>1RM</Text>
-                        <Text className={styles.prWeight}>
-                          {formatWeight(pr.oneRm)}
-                          <Text className={styles.prUnit}>kg</Text>
+                    ) : null}
+                    <View
+                      className={classnames(styles.prRow, on && styles.prRowOn)}
+                      onClick={() => pickPr(pr.key)}
+                    >
+                      <View className={styles.prMain}>
+                        <View className={styles.prNameRow}>
+                          <Text className={styles.prName}>{prNameOf(pr)}</Text>
+                          {labels.length ? (
+                            <Text className={styles.prVariantTag}>{labels.join(' · ')}</Text>
+                          ) : null}
+                        </View>
+                        <View className={styles.prMeta}>
+                          <MuscleTag muscle={pr.muscle} />
+                          <Text className={styles.prDate}>{dayLabel(pr.achievedAt)}达成</Text>
+                        </View>
+                      </View>
+                      <View className={styles.prValue}>
+                        <View className={styles.prValueMain}>
+                          <Text className={styles.prLabel}>1RM</Text>
+                          <Text className={styles.prWeight}>
+                            {formatWeight(pr.oneRm)}
+                            <Text className={styles.prUnit}>kg</Text>
+                          </Text>
+                        </View>
+                        <Text className={styles.prReps}>
+                          最佳 {formatWeight(pr.weight)}kg × {pr.reps}
                         </Text>
                       </View>
-                      <Text className={styles.prReps}>
-                        最佳 {formatWeight(pr.weight)}kg × {pr.reps}
-                      </Text>
                     </View>
-                  </View>
+                  </Fragment>
                 );
               })}
-              {prSelectedIds === null && prs.length > 10 ? (
+              {activePrIds === null && prs.length > 10 ? (
                 <Text className={styles.prMore}>仅展示 1RM 最高的 10 项</Text>
               ) : null}
             </View>

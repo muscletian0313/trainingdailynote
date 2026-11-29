@@ -9,7 +9,7 @@ import { useProfileStore } from '@/store/useProfileStore';
 import SessionExerciseReview from '@/components/SessionExerciseReview';
 import EmptyState from '@/components/EmptyState';
 import {
-  estimateCaloriesBurned,
+  sessionDisplayCalories,
   exerciseReports,
   feelMessage,
   feelScoreOutOf100,
@@ -37,7 +37,7 @@ function compareDelta(
 }
 
 /**
- * 训练报告：结束训练后的独立全屏页
+ * 训练复盘：结束训练后的独立全屏页
  *（总分 + 较上次对比 + 动作复盘 + 消耗热量 + 自我评价）。
  */
 const SessionResultPage: React.FC = () => {
@@ -58,12 +58,12 @@ const SessionResultPage: React.FC = () => {
   /** 热量卡：正在手动输入（点框体或「可修改」进入） */
   const [burnEditing, setBurnEditing] = useState(false);
 
-  /** 训练报告：和上一次同类训练的对比 */
+  /** 训练复盘：和上一次同类训练的对比 */
   const comparison = useMemo(
     () => (session ? sessionComparison(session, sessions) : null),
     [session, sessions]
   );
-  /** 训练报告：逐动作复盘（同动作同变式才对比） */
+  /** 训练复盘：逐动作复盘（同动作同变式才对比） */
   const reports = useMemo(
     () => (session ? exerciseReports(session, sessions) : []),
     [session, sessions]
@@ -94,26 +94,30 @@ const SessionResultPage: React.FC = () => {
     );
   }
 
-  /** 估算的热量：按体重 + 训练密度/有氧强度算个建议值 */
-  const estimatedBurn = estimateCaloriesBurned(session, profile.weight ?? 0, profile.gender);
-  /** 已经确认保存过的值 */
-  const savedBurn = session.calories;
-  /** 卡片显示的数值：手动改过优先，其次已保存，最后是估算 */
-  const burnShown = savedBurn ?? estimatedBurn;
-  /** 这个值是估算出来的（还没手动改过） */
-  const burnIsEstimate = savedBurn === undefined;
-  /** 点框体或「可修改」：进编辑态，直接出光标 */
+  /** 复盘页：写过实际值就显示实际，没写过显示系统预估 */
+  const burn = sessionDisplayCalories(session, profile.weight ?? 0, profile.gender);
+  const burnEstimate = burn.estimate ?? 0;
+  const burnActual = burn.actual;
+  /** 点框体或「可修改」：进编辑态，输入框默认带出用户之前填的值，没有就带出预估值 */
   const startBurnEdit = () => {
-    setBurnText(String(burnShown || ''));
+    setBurnText(String(burnActual ?? (burnEstimate || '')));
     setBurnEditing(true);
   };
-  /** 输入完点「完成」：直接写进这次训练记录，不再单独确认 */
-  const finishBurnEdit = () => {
-    const num = parseInt(burnText ?? '', 10);
+  /** 每次输入都写入当前训练，直接回主页也不会丢掉最后一次修改 */
+  const saveBurn = (text: string) => {
+    const num = parseInt(text, 10);
     const value = Number.isFinite(num) && num > 0 ? num : 0;
     updateSessionMeta(session.id, { calories: value > 0 ? value : undefined });
+    return value;
+  };
+  const changeBurnText = (text: string) => {
+    setBurnText(text);
+    saveBurn(text);
+  };
+  const finishBurnEdit = () => {
+    const value = saveBurn(burnText ?? '');
     setBurnEditing(false);
-    showToast({ title: value > 0 ? '已记录消耗热量' : '已清除', icon: 'none' });
+    showToast({ title: value > 0 ? '已记录实际消耗' : '已清除，恢复预估', icon: 'none' });
   };
 
   /** 要展示的系统评价分数 */
@@ -210,7 +214,7 @@ const SessionResultPage: React.FC = () => {
         </View>
       ) : null}
 
-      {/* 消耗热量：默认给估算值，点框体或「可修改」直接输入，完成锁定、确认落库 */}
+      {/* 消耗热量：默认给估算值，点框体或「可修改」直接输入，输入即保存 */}
       <View className={styles.burnCard}>
         <View className={styles.burnHead}>
           <Text className={styles.burnIcon}>🔥</Text>
@@ -225,7 +229,7 @@ const SessionResultPage: React.FC = () => {
               focus
               placeholder="0"
               placeholderStyle="color:#4a4a55"
-              onInput={(event) => setBurnText(event.detail.value)}
+              onInput={(event) => changeBurnText(event.detail.value)}
             />
             <Text className={styles.burnUnit}>kcal</Text>
             <Text className={styles.burnDone} onClick={finishBurnEdit}>
@@ -235,9 +239,23 @@ const SessionResultPage: React.FC = () => {
         ) : (
           <View className={styles.burnShowBox} onClick={startBurnEdit}>
             <Text className={styles.burnShowText}>
-              {burnIsEstimate ? '预估约消耗 ' : '本次消耗 '}
-              <Text className={styles.burnShowNum}>{burnShown > 0 ? burnShown : '—'}</Text>
-              <Text className={styles.burnShowUnit}> kcal</Text>
+              {burnActual !== null && burnEstimate > 0 ? (
+                <>
+                  实际消耗
+                  <Text className={styles.burnShowNum}>{burnActual}</Text>
+                  <Text className={styles.burnShowUnit}> kcal</Text>
+                  {'  '}
+                  <Text className={styles.burnShowTag}>预估 {burnEstimate}</Text>
+                </>
+              ) : (
+                <>
+                  系统预估约
+                  <Text className={styles.burnShowNum}>
+                    {burnEstimate > 0 ? burnEstimate : '—'}
+                  </Text>
+                  <Text className={styles.burnShowUnit}> kcal</Text>
+                </>
+              )}
             </Text>
             <Text className={styles.burnEdit}>可修改</Text>
           </View>

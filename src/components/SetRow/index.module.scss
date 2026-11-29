@@ -6,9 +6,9 @@
   margin-top: 16rpx;
 }
 
-/* 递减组：整行缩到 90% 并右对齐，一眼区分主组 / 递减组 */
+/* 递减组：整行略收窄并右对齐，一眼区分主组 / 递减组 */
 .rowDrop {
-  width: 90%;
+  width: 96%;
   margin-left: auto;
 }
 
@@ -50,21 +50,39 @@
   flex: 1;
   min-width: 0;
   margin-left: 12rpx;
+  /* 右侧固定留给 kg 单位，数字再长也不会被挤掉（递减组 17.5 也能完整显示） */
+  padding-right: 52rpx;
 }
 
-/* 辅助类动作的负号前缀（器械辅助引体向上） */
-.sign {
+/* 重量单位贴右固定，不参与挤压数字 */
+.weightField .unit {
   position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: $font-size-lg;
-  font-weight: $font-weight-semibold;
-  color: $color-text-secondary;
+  right: 12rpx;
+  margin-left: 0;
 }
 
+/* 辅助类动作（器械辅助引体向上）：负号靠左，数字紧贴负号，kg 仍固定右侧 */
+.weightFieldHasSign {
+  .sign {
+    flex-shrink: 0;
+    margin-right: 4rpx;
+    font-size: 24rpx;
+    font-weight: $font-weight-semibold;
+    line-height: 1;
+    color: $color-text-tertiary;
+  }
+
+  .input {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    text-align: left;
+  }
+}
+
+/* 次数框：按两位数即可（健身不会做三位数），把宽度让给重量 */
 .repsField {
-  width: 140rpx;
+  width: 120rpx;
   flex-shrink: 0;
   margin-left: 12rpx;
 }
@@ -89,9 +107,9 @@
 }
 
 .times {
-  width: 36rpx;
+  width: 28rpx;
   flex-shrink: 0;
-  margin-left: 12rpx;
+  margin-left: 8rpx;
   font-size: $font-size-sm;
   color: $color-text-tertiary;
   text-align: center;

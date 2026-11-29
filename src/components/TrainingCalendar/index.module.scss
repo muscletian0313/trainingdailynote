@@ -311,6 +311,19 @@
   border: 2rpx solid;
 }
 
+/* 循环排期里的休息日 */
+.markRest {
+  background: $color-bg-hover;
+  border: 1rpx solid $color-border;
+}
+
+.markRestText {
+  font-size: 18rpx;
+  line-height: 1;
+  font-weight: 700;
+  color: $color-text-tertiary;
+}
+
 .markText {
   font-size: 18rpx;
   line-height: 1;

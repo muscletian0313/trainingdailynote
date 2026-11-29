@@ -305,10 +305,6 @@
   color: $color-text-primary;
 }
 
-.summaryStatAccent {
-  color: $color-primary;
-}
-
 .summaryStatUnit {
   font-size: $font-size-xs;
   font-weight: $font-weight-normal;
@@ -324,6 +320,140 @@
   border: $border-hard solid $color-border;
   background: $color-bg-card;
   box-shadow: $shadow-card;
+}
+
+/* 长按拖动中：高亮边框，和让位卡区分开 */
+.exerciseCardDragging {
+  background: $color-bg-hover;
+  opacity: 0.97;
+}
+
+/* 排序模式的底栏：替换「添加动作 / 结束训练」 */
+.bottomBarMove {
+  align-items: center;
+  justify-content: space-between;
+  background: $color-bg-elevated;
+  border-top: 2rpx solid rgba(255, 107, 44, 0.5);
+}
+
+.moveBarInfo {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+}
+
+.moveBarIcon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 64rpx;
+  height: 64rpx;
+  margin-right: $spacing-md;
+  border-radius: $radius-sm;
+  background: rgba(255, 107, 44, 0.14);
+}
+
+.moveBarIconText {
+  font-size: $font-size-md;
+  color: $color-primary;
+}
+
+.moveBarTextBox {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.moveBarText {
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+  font-weight: $font-weight-medium;
+}
+
+.moveBarSub {
+  margin-top: 4rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.moveBarDone {
+  flex-shrink: 0;
+  margin-left: $spacing-md;
+  padding: 16rpx 46rpx;
+  border-radius: 999rpx;
+  background: $color-primary;
+}
+
+.moveBarDoneText {
+  font-size: $font-size-sm;
+  color: #fff;
+  font-weight: $font-weight-medium;
+}
+
+/* 排序模式：紧凑动作行，拖动更轻快 */
+.sortRow {
+  display: flex;
+  align-items: center;
+  margin-top: 12rpx;
+  padding: 14rpx 24rpx;
+  border-radius: $radius-lg;
+  border: 2rpx solid $color-border;
+  background: $color-bg-card;
+  will-change: transform;
+  /* 高亮变化用过渡淡入，避免起身瞬间生硬 */
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.sortRowDragging {
+  background: $color-bg-elevated;
+  border-color: rgba(255, 107, 44, 0.7);
+}
+
+/* 从该动作「···」进来的：默认橙框引导，告诉用户按住这一条拖 */
+.sortRowSeed {
+  border-color: $color-primary;
+  background: rgba(255, 107, 44, 0.08);
+  box-shadow: 0 0 0 2rpx rgba(255, 107, 44, 0.2);
+}
+
+.sortGrip {
+  margin-right: $spacing-sm;
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+.sortIndexWrap {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 38rpx;
+  height: 38rpx;
+  margin-right: $spacing-sm;
+  border-radius: 50%;
+  background: $color-bg-hover;
+}
+
+.sortIndex {
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.sortName {
+  flex: 1;
+  min-width: 0;
+  font-size: $font-size-md;
+  color: $color-text-primary;
+  font-weight: $font-weight-medium;
+}
+
+.sortMeta {
+  flex-shrink: 0;
+  margin-left: $spacing-md;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
 }
 
 /* 当前正在进行的动作：橙色边框 + 正常展开 */
@@ -392,7 +522,9 @@
 }
 
 .exerciseName {
-  flex: 1;
+  /* 只有文字本身可点：不再拉满整行，右侧空白点不到编辑 */
+  align-self: flex-start;
+  max-width: 100%;
   min-width: 0;
   font-size: $font-size-lg;
   font-weight: 800;
@@ -463,9 +595,14 @@
 }
 
 .exerciseMeta {
-  display: flex;
+  /* 只包住标签本身：标签右侧的空白不再算点击区，避免误点打开编辑 */
+  display: inline-flex;
+  vertical-align: top;
+  max-width: 100%;
   align-items: center;
   margin-top: 6rpx;
+  min-height: 52rpx;
+  padding: 8rpx 0 2rpx;
 }
 
 /* 变式标签：和计划详情一致的胶囊样式，默认只露 3 个，多的收成「+N」 */
@@ -508,12 +645,36 @@
   line-height: 1.6;
 }
 
+/* 折叠行的 x/x 进度：单独一行放在变式标签下面 */
 .exerciseMetaText {
-  flex-shrink: 0;
-  margin-left: $spacing-sm;
+  display: block;
+  margin-top: 4rpx;
   font-size: $font-size-xs;
   color: $color-text-tertiary;
   white-space: nowrap;
+}
+
+/* 完成状态徽标：挂在训练部位下面 */
+.exerciseFeel {
+  display: flex;
+  align-items: center;
+  margin-top: 0;
+  margin-bottom: 8rpx;
+  padding: 4rpx 12rpx;
+  border-radius: $radius-round;
+}
+
+.exerciseFeelDot {
+  width: 10rpx;
+  height: 10rpx;
+  border-radius: 50%;
+}
+
+.exerciseFeelText {
+  margin-left: 6rpx;
+  font-size: 19rpx;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .exerciseActions {
@@ -547,6 +708,59 @@
   letter-spacing: 1rpx;
   color: $color-text-primary;
   line-height: 1;
+}
+
+/* 折叠行也有「···」：收小一号，别把紧凑行撑高 */
+.exerciseCardCollapsed .iconBtn {
+  width: 44rpx;
+  height: 44rpx;
+  margin-left: 0;
+}
+
+.exerciseCardCollapsed .iconBtnText {
+  font-size: 24rpx;
+}
+
+/* 单动作历史复制入口：折叠和展开状态都可直接点 */
+.historyBtn {
+  border-color: rgba(255, 107, 44, 0.45);
+  background: rgba(255, 107, 44, 0.08);
+
+  &:active {
+    background: rgba(255, 107, 44, 0.16);
+  }
+}
+
+.historyBtnText {
+  font-size: 30rpx;
+  letter-spacing: 0;
+  color: $color-primary;
+}
+
+.copyAppliedBar {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  margin-top: $spacing-sm;
+  padding: 12rpx $spacing-md;
+  border-radius: $radius-sm;
+  border: 2rpx solid rgba(52, 211, 153, 0.3);
+  background: rgba(52, 211, 153, 0.1);
+}
+
+.copyAppliedText {
+  flex: 1;
+  min-width: 0;
+  font-size: $font-size-xs;
+  color: $color-success;
+  @include text-ellipsis;
+}
+
+.copyUndo {
+  flex-shrink: 0;
+  font-size: $font-size-xs;
+  color: $color-success;
+  text-decoration: underline;
 }
 
 /* 组表头 */
@@ -611,11 +825,11 @@
 .applyCard {
   display: flex;
   align-items: center;
-  gap: $spacing-sm;
-  /* 左边对齐重量列、右边对齐次数列，不占「完成 / 删除」那一截 */
-  margin: 12rpx 144rpx 0 116rpx;
-  padding: 10rpx 16rpx;
-  border-radius: $radius-sm;
+  gap: 12rpx;
+  /* 贴着组行的输入区铺开：左边对齐重量列，右边只留一点，不再是被挤窄的小条 */
+  margin: 10rpx 16rpx 0 116rpx;
+  padding: 8rpx 10rpx 8rpx 20rpx;
+  border-radius: 12rpx;
   background: $color-bg-input;
   border: 2rpx solid $color-border;
 }
@@ -630,10 +844,10 @@
 }
 
 .applyOk {
-  width: 44rpx;
-  height: 44rpx;
+  width: 96rpx;
+  height: 64rpx;
   flex-shrink: 0;
-  border-radius: $radius-round;
+  border-radius: 12rpx;
   background: $color-success;
   @include flex-center;
 
@@ -650,10 +864,10 @@
 }
 
 .applyNo {
-  width: 44rpx;
-  height: 44rpx;
+  width: 96rpx;
+  height: 64rpx;
   flex-shrink: 0;
-  border-radius: $radius-round;
+  border-radius: 12rpx;
   background: $color-error;
   @include flex-center;
 

@@ -9,6 +9,7 @@ import { PRESET_FOODS, findFood, foodIcon, foodPhoto } from '@/data/foods';
 import { useDietStore } from '@/store/useDietStore';
 import { useKeyboardHeight } from '@/utils/keyboard';
 import { showToast } from '@/utils/taro';
+import { scanBarcode, fetchFoodByBarcode, readBarcodeCache, saveBarcodeFood } from '@/utils/barcode';
 import { usePageTheme } from '@/hooks/usePageTheme';
 import styles from './index.module.scss';
 
@@ -52,6 +53,21 @@ function photoOf(food: FoodItem): string {
   return food.image || foodPhoto(food) || '';
 }
 
+/** 自定义食物表单的初始值 */
+function emptyFoodForm() {
+  return {
+    name: '',
+    category: 'other' as FoodCategory,
+    kcal: '',
+    protein: '',
+    carb: '',
+    fat: '',
+    fiber: '',
+    sodium: '',
+    image: ''
+  };
+}
+
 /** 全屏选食物页（独立页面，右滑/完成返回单餐页） */
 const FoodPickerPage: React.FC = () => {
   const themeClass = usePageTheme();
@@ -75,17 +91,10 @@ const FoodPickerPage: React.FC = () => {
   /** 编辑已有记录：不为空时 confirmAdd 会 updateEntry 而不是 addEntry */
   const [editEntryId, setEditEntryId] = useState<string | null>(null);
   const [customOpen, setCustomOpen] = useState(false);
-  const [form, setForm] = useState({
-    name: '',
-    category: 'other' as FoodCategory,
-    kcal: '',
-    protein: '',
-    carb: '',
-    fat: '',
-    fiber: '',
-    sodium: '',
-    image: ''
-  });
+  const [scanLoading, setScanLoading] = useState(false);
+  /** 扫到但没查到的条码：带进自定义表单，填一次后永久记住 */
+  const [pendingBarcode, setPendingBarcode] = useState('');
+  const [form, setForm] = useState(emptyFoodForm());
 
   /** 从单餐页点食物进来时，自动打开该食物的详情弹层，带上当前克数 */
   useEffect(() => {
@@ -174,6 +183,44 @@ const FoodPickerPage: React.FC = () => {
     }
   };
 
+  /** 扫码识别食物：自定义食物/缓存命中直接出结果，否则查 Open Food Facts */
+  const handleScan = async () => {
+    if (scanLoading) return;
+    if (process.env.TARO_ENV !== 'weapp') {
+      showToast({ title: '请在微信小程序内扫码', icon: 'none' });
+      return;
+    }
+    const code = await scanBarcode();
+    if (!code) return; // 用户取消
+
+    setScanLoading(true);
+    Taro.showLoading({ title: '识别中', mask: true });
+
+    const food =
+      customFoods.find((item) => item.barcode === code) ||
+      readBarcodeCache()[code] ||
+      (await fetchFoodByBarcode(code));
+
+    Taro.hideLoading();
+    setScanLoading(false);
+
+    if (food) {
+      openDetail(food);
+      return;
+    }
+
+    // 库里没有：带条码进补录表单，填一次以后扫同一个码直接出
+    setPendingBarcode(code);
+    setForm(emptyFoodForm());
+    setCustomOpen(true);
+  };
+
+  const openCustomForm = () => {
+    setPendingBarcode('');
+    setForm(emptyFoodForm());
+    setCustomOpen(true);
+  };
+
   const saveCustomFood = () => {
     const name = form.name.trim();
     const kcal = Number(form.kcal);
@@ -194,20 +241,13 @@ const FoodPickerPage: React.FC = () => {
       fat: Number(form.fat) || 0,
       fiber: Number(form.fiber) || 0,
       sodium: Number(form.sodium) || 0,
-      image: form.image || undefined
+      image: form.image || undefined,
+      barcode: pendingBarcode || undefined
     });
+    if (pendingBarcode) saveBarcodeFood(pendingBarcode, food);
     setCustomOpen(false);
-    setForm({
-      name: '',
-      category: 'other',
-      kcal: '',
-      protein: '',
-      carb: '',
-      fat: '',
-      fiber: '',
-      sodium: '',
-      image: ''
-    });
+    setPendingBarcode('');
+    setForm(emptyFoodForm());
     setRail('custom');
     openDetail(food);
   };
@@ -224,7 +264,7 @@ const FoodPickerPage: React.FC = () => {
           <Text className={styles.pickTitle}>
             {dateLabel} 添加{MEAL_LABELS[meal]}
           </Text>
-          <Text className={styles.pickCustom} onClick={() => setCustomOpen(true)}>
+          <Text className={styles.pickCustom} onClick={openCustomForm}>
             ＋ 自定义
           </Text>
         </View>
@@ -239,13 +279,19 @@ const FoodPickerPage: React.FC = () => {
             adjustPosition={false}
             onInput={(event) => setKeyword(event.detail.value)}
           />
+          <View
+            className={classnames(styles.scanBtn, scanLoading && styles.scanBtnDisabled)}
+            onClick={handleScan}
+          >
+            <Text className={styles.scanBtnText}>{scanLoading ? '查询中' : '扫码'}</Text>
+          </View>
         </View>
 
         <View className={styles.quickRow}>
           <View className={styles.quickBtn} onClick={() => copyYesterday(date)}>
             <Text className={styles.quickText}>复制记录</Text>
           </View>
-          <View className={styles.quickBtn} onClick={() => setCustomOpen(true)}>
+          <View className={styles.quickBtn} onClick={openCustomForm}>
             <Text className={styles.quickText}>快速记录</Text>
           </View>
         </View>
@@ -460,8 +506,14 @@ const FoodPickerPage: React.FC = () => {
             style={{ maxHeight: `calc(86vh - ${keyboardHeight}px)` }}
             onClick={(event) => event.stopPropagation()}
           >
-            <Text className={styles.customTitle}>新建自定义食物</Text>
-            <Text className={styles.customHint}>营养按每 100g 填，记录时按克数自动换算</Text>
+            <Text className={styles.customTitle}>
+              {pendingBarcode ? '补录这个商品' : '新建自定义食物'}
+            </Text>
+            <Text className={styles.customHint}>
+              {pendingBarcode
+                ? `条码 ${pendingBarcode} 暂未收录，照着包装营养表填一次，以后扫这个码直接出`
+                : '营养按每 100g 填，记录时按克数自动换算'}
+            </Text>
 
             <ScrollView scrollY className={styles.customBody}>
               <Input

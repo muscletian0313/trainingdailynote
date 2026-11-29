@@ -285,6 +285,10 @@
 }
 
 .statValue {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-align: center;
   font-size: $font-size-lg;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
@@ -306,6 +310,14 @@
   font-size: $font-size-sm;
   font-weight: $font-weight-normal;
   color: $color-warning;
+}
+
+/* 用户确认的实际消耗，跟在预估值后面作补充展示 */
+.statActual {
+  margin-left: 4rpx;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-normal;
+  color: $color-text-tertiary;
 }
 
 .statLabel {

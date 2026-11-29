@@ -132,10 +132,6 @@
   color: $color-text-primary;
 }
 
-.activeStatAccent {
-  color: $color-primary;
-}
-
 .activeStatUnit {
   font-size: $font-size-xs;
   font-weight: $font-weight-normal;
@@ -226,6 +222,50 @@
 }
 
 /* 计划卡片：与计划页同一套排版，直接展示四指标 */
+/* 左滑删除：外层裁切，卡片盖在删除按钮上滑动 */
+.swipeItem {
+  position: relative;
+  overflow: hidden;
+  margin-bottom: $spacing-md;
+  border-radius: $radius-hard-card;
+  box-shadow: $shadow-hard-card;
+}
+
+.swipeItemToday {
+  box-shadow: $shadow-hard-card-lg;
+}
+
+/* 阴影挪到外层，卡片自己不再画，避免被 overflow 裁掉 */
+.swipeItem .planCard {
+  margin-bottom: 0;
+  box-shadow: none;
+}
+
+.swipeContent {
+  position: relative;
+  z-index: 1;
+  /* 松手后吸附动画；拖动中因为每帧都改 transform，transition 不会拖慢跟手 */
+  transition: transform $transition-fast;
+}
+
+.swipeDelete {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 0;
+  width: 300rpx;
+  background: $color-error;
+  @include flex-center;
+}
+
+.swipeDeleteText {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-bold;
+  color: #ffffff;
+  letter-spacing: 2rpx;
+}
+
 .planCard {
   position: relative;
   overflow: hidden;
@@ -468,6 +508,10 @@
 }
 
 .statValue {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-align: center;
   font-size: $font-size-lg;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
@@ -489,6 +533,14 @@
   font-size: $font-size-sm;
   font-weight: $font-weight-normal;
   color: $color-warning;
+}
+
+/* 用户确认的实际消耗，跟在预估值后面作补充展示 */
+.statActual {
+  margin-left: 4rpx;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-normal;
+  color: $color-text-tertiary;
 }
 
 .statLabel {
@@ -590,4 +642,438 @@
 
 :global(.theme-light) .emptyDesc {
   color: $color-text-secondary;
+}
+
+/* 热门计划：半宽竖版小图（上图下文），两列并排，暗黑底 + 橙色 */
+.templateSection {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 -8rpx;
+}
+
+.templateCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: calc(50% - 16rpx);
+  margin: 0 8rpx 16rpx;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 2rpx solid rgba(255, 107, 44, 0.28);
+  border-radius: 20rpx;
+  background: #0f120f;
+  transition: transform $transition-fast;
+
+  &:active {
+    transform: scale(0.98);
+  }
+}
+
+/* 顶部横图 */
+.templateArt {
+  flex-shrink: 0;
+  width: 100%;
+  height: 172rpx;
+  background: #161816;
+}
+
+/* 下方文字区 */
+.templateBody {
+  display: flex;
+  flex-direction: column;
+  padding: 14rpx 16rpx 18rpx;
+}
+
+.templateName {
+  font-size: 30rpx;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: 1rpx;
+  color: #ffffff;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 「胸肩三头」与右侧橙色进入按钮同一行 */
+.templateMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8rpx;
+  margin-top: 8rpx;
+}
+
+.templateSplit {
+  flex: 1;
+  min-width: 0;
+  font-size: 20rpx;
+  font-weight: 700;
+  letter-spacing: 1rpx;
+  color: #ffb27a;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.templateArrow {
+  flex-shrink: 0;
+  width: 34rpx;
+  height: 34rpx;
+  border-radius: $radius-round;
+  background: $color-primary;
+  @include flex-center;
+}
+
+.templateArrowIcon {
+  font-size: 20rpx;
+  font-weight: 900;
+  line-height: 1;
+  color: #ffffff;
+}
+
+/* ============================================
+   训练 / 饮食 分段：T2 大字 + 居中短下划线
+   ============================================ */
+.homeTabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 52rpx;
+  margin: $spacing-sm 0 $spacing-md;
+  padding: 4rpx 4rpx 0;
+  border-bottom: $border-hard solid $color-divider;
+}
+
+.homeTab {
+  position: relative;
+  padding-bottom: 20rpx;
+}
+
+.homeTabText {
+  font-size: 34rpx;
+  font-weight: 900;
+  letter-spacing: 1rpx;
+  color: $color-text-tertiary;
+}
+
+.homeTabTextOn {
+  color: $color-text-primary;
+}
+
+.homeTabOn::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 52rpx;
+  height: 6rpx;
+  margin-left: -26rpx;
+  border-radius: 4rpx;
+  background: $color-primary;
+}
+
+/* ---------- 我的饮食计划：环 + 左右两个数字 ---------- */
+.dietCard {
+  margin-bottom: $spacing-md;
+  padding: $spacing-lg $spacing-md $spacing-md;
+  border: $border-hard solid $color-border;
+  border-radius: $radius-hard-card;
+  background: $color-hard-surface;
+  box-shadow: $shadow-hard-card;
+}
+
+.dietTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dietSide {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.dietSideLabel {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.dietSideValue {
+  margin-top: 4rpx;
+  font-size: $font-size-lg;
+  font-weight: $font-weight-bold;
+  color: $color-text-primary;
+  font-variant-numeric: tabular-nums;
+}
+
+.dietSideUnit {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+/* 圆环：左右两半各转一点拼出来，和日历饮食卡同一套兼容写法 */
+.dietRing {
+  position: relative;
+  width: 208rpx;
+  height: 208rpx;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: $color-bg-hover;
+}
+
+.dietRingHalf {
+  position: absolute;
+  top: 0;
+  width: 104rpx;
+  height: 208rpx;
+  overflow: hidden;
+}
+
+.dietRingHalfRight {
+  right: 0;
+}
+
+.dietRingHalfLeft {
+  left: 0;
+}
+
+.dietRingFillRight {
+  width: 104rpx;
+  height: 208rpx;
+  background: $color-primary;
+  border-radius: 0 104rpx 104rpx 0;
+  transform-origin: left center;
+}
+
+.dietRingFillLeft {
+  width: 104rpx;
+  height: 208rpx;
+  background: $color-primary;
+  border-radius: 104rpx 0 0 104rpx;
+  transform-origin: right center;
+}
+
+.dietRingHole {
+  position: absolute;
+  top: 20rpx;
+  left: 20rpx;
+  width: 168rpx;
+  height: 168rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: $color-hard-surface;
+}
+
+.dietRingLabel {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.dietRingValue {
+  margin: 2rpx 0;
+  font-size: 40rpx;
+  font-weight: $font-weight-bold;
+  color: $color-text-primary;
+  font-variant-numeric: tabular-nums;
+}
+
+.dietRingSub {
+  font-size: 18rpx;
+  color: $color-text-tertiary;
+}
+
+/* 三项营养素：和日历页一样一行一个 */
+.dietMacros {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  margin-top: $spacing-lg;
+}
+
+.dietMacroRow {
+  display: flex;
+  align-items: center;
+}
+
+.dietMacroLabel {
+  flex-shrink: 0;
+  width: 64rpx;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.dietMacroTrack {
+  flex: 1;
+  min-width: 0;
+  height: 8rpx;
+  margin: 0 $spacing-sm;
+  border-radius: $radius-round;
+  background: $color-bg-hover;
+  overflow: hidden;
+}
+
+.dietMacroFill {
+  height: 100%;
+  border-radius: $radius-round;
+}
+
+.dietMacroValue {
+  flex-shrink: 0;
+  text-align: right;
+  white-space: nowrap;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  font-variant-numeric: tabular-nums;
+}
+
+.dietMacroTarget {
+  font-size: $font-size-xs;
+  font-weight: $font-weight-normal;
+  color: $color-text-tertiary;
+}
+
+/* 四餐：点哪一餐进哪一餐 */
+.dietMeals {
+  display: flex;
+  gap: 12rpx;
+  margin-top: $spacing-md;
+}
+
+.dietMeal {
+  flex: 1;
+  padding: 10rpx 0 8rpx;
+  border: $border-hard solid $color-divider;
+  border-radius: $radius-sm;
+  background: $color-surface-weak;
+  text-align: center;
+  transition: background $transition-fast;
+
+  &:active {
+    background: $color-surface-mid;
+  }
+}
+
+.dietMealOn {
+  border-color: rgba(255, 107, 44, 0.45);
+  background: rgba(255, 107, 44, 0.12);
+}
+
+.dietMealLabel {
+  display: block;
+  font-size: 20rpx;
+  color: $color-text-tertiary;
+}
+
+.dietMealKcal {
+  display: block;
+  margin-top: 2rpx;
+  font-size: $font-size-xs;
+  font-weight: 900;
+  color: $color-text-primary;
+  font-variant-numeric: tabular-nums;
+}
+
+.dietCta {
+  margin-top: $spacing-md;
+  height: $button-height-sm;
+  @include flex-center;
+  border-radius: $radius-hard-btn;
+  background: $color-primary;
+  box-shadow: 0 6rpx 0 $color-hard-shadow-primary;
+  transition: transform $transition-fast, box-shadow $transition-fast;
+
+  &:active {
+    transform: translateY(2rpx);
+    box-shadow: 0 4rpx 0 $color-hard-shadow-primary;
+  }
+}
+
+.dietCtaText {
+  font-size: $font-size-sm;
+  font-weight: 900;
+  letter-spacing: 1rpx;
+  color: #141414;
+}
+
+/* ---------- 热门饮食：热量数字做主视觉 ---------- */
+.hotDietRow {
+  display: flex;
+  gap: 16rpx;
+  margin-bottom: $spacing-md;
+}
+
+.hotDietCard {
+  flex: 1;
+  min-width: 0;
+  padding: 18rpx 20rpx 16rpx;
+  border: $border-hard solid rgba(255, 107, 44, 0.26);
+  border-radius: $radius-lg;
+  background: #0f120f;
+  box-shadow: $shadow-hard-card;
+  transition: transform $transition-fast;
+
+  &:active {
+    transform: scale(0.98);
+  }
+}
+
+.hotDietNote {
+  display: block;
+  font-size: 20rpx;
+  color: $color-text-tertiary;
+}
+
+.hotDietKcal {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 38rpx;
+  font-weight: 900;
+  letter-spacing: -1rpx;
+  color: $color-text-primary;
+  font-variant-numeric: tabular-nums;
+}
+
+.hotDietUnit {
+  font-size: 18rpx;
+  font-weight: $font-weight-bold;
+  letter-spacing: 0;
+  color: $color-text-tertiary;
+}
+
+.hotDietFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8rpx;
+  margin-top: 14rpx;
+  padding-top: 12rpx;
+  border-top: $border-hard solid $color-divider;
+}
+
+.hotDietName {
+  font-size: $font-size-sm;
+  font-weight: 800;
+  color: $color-text-primary;
+}
+
+.hotDietArrow {
+  flex-shrink: 0;
+  width: 34rpx;
+  height: 34rpx;
+  border-radius: $radius-round;
+  background: $color-primary;
+  @include flex-center;
+}
+
+.hotDietArrowIcon {
+  font-size: 18rpx;
+  font-weight: 900;
+  line-height: 1;
+  color: #ffffff;
 }
