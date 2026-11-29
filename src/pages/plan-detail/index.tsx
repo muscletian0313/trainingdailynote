@@ -10,7 +10,7 @@ import {
   getFeelOption,
   treadmillDistanceKm
 } from '@/constants';
-import { formatSetWeight, withAlpha } from '@/utils/format';
+import { formatSetWeight, isDateToday, withAlpha } from '@/utils/format';
 import { navigateBack, navigateTo, showToast, switchTab } from '@/utils/taro';
 import { saveJSON, STORAGE_KEYS } from '@/utils/storage';
 import classnames from 'classnames';
@@ -29,15 +29,23 @@ import {
   feelMessage,
   feelScoreOutOf100,
   formatVolume,
+  isCardioPlan,
   isTimedExercise,
+  planCardioTargetMin,
   planMuscleTags,
+  sessionCardioDistanceKm,
+  sessionCardioMin,
   sessionComparison,
+  sessionDisplayCalories,
+  sessionTotalSets,
+  sessionTotalWeight,
   setLabels,
   supersetLetters
 } from '@/utils/workout';
 import { muscleImageOf } from '@/utils/muscleImage';
 import type { PlanExercise, SessionExercise } from '@/types';
 import { usePageTheme } from '@/hooks/usePageTheme';
+import homeStyles from '../home/index.module.scss';
 import styles from './index.module.scss';
 
 /**
@@ -272,7 +280,6 @@ const PlanDetailPage: React.FC = () => {
    * 训练时删掉的动作不会出现在记录里，就不会再显示（计划模板本身不变，复制计划仍是完整的）。
    */
   const listExercises = planRecord ? planRecord.exercises : plan.exercises;
-  const totalSets = listExercises.reduce((sum, item) => sum + item.sets.length, 0);
   /** 超级组编号 → A/B/C… */
   const supersetMap = useMemo(
     () => supersetLetters(listExercises as { supersetId?: string }[]),
@@ -322,63 +329,177 @@ const PlanDetailPage: React.FC = () => {
   /** 展示用部位：主训在最前，其后是次训 */
   const muscleTags = planMuscleTags(plan, 99);
   const primary = muscleTags[0] ?? 'other';
-  const secondary = muscleTags.slice(1);
+  const isToday = isDateToday(plan.startDate);
+  const isFuture = plan.startDate
+    ? dayjs(plan.startDate).startOf('day').isAfter(dayjs().startOf('day'))
+    : false;
+  const headerBg = muscleImageOf(primary);
+  const cardioOnly = isCardioPlan(plan.exercises);
+  const headerCardioMin = planRecord
+    ? sessionCardioMin(planRecord)
+    : planCardioTargetMin(plan.exercises);
+  const headerCardioKm = planRecord ? sessionCardioDistanceKm(planRecord) : null;
+  const headerBurn = planRecord
+    ? sessionDisplayCalories(planRecord, profile.weight ?? 0, profile.gender)
+    : { value: null, estimated: true, estimate: null, actual: null };
+  const statusText = planRecord ? '已完成' : planRunning ? '进行中' : '待完成';
+  const statusClass = planRecord
+    ? homeStyles.doneBadge
+    : planRunning
+      ? homeStyles.runningBadge
+      : homeStyles.pendingBadge;
 
   return (
     <View className={classnames(styles.page, themeClass)}>
-      <View className={styles.head}>
-        <View className={styles.headBody}>
-          <View className={styles.headNameRow}>
-            {editingName ? (
-              <Input
-                className={styles.headNameInputInline}
-                value={nameDraft}
-                autoFocus
-                maxlength={16}
-                confirmType="done"
-                onInput={(event) => setNameDraft(event.detail.value)}
-                onBlur={() => commitName()}
-                onConfirm={(event) => commitName(event.detail.value)}
-              />
-            ) : (
-              <Text className={styles.headName} onClick={beginNameEdit}>
-                {displayPlanName(plan)}
-              </Text>
-            )}
-          </View>
-          <View className={styles.headTags} onClick={openPlanSettings}>
-            <MuscleTag muscle={primary} solid />
-            {secondary.map((muscle) => (
-              <MuscleTag key={muscle} muscle={muscle} className={styles.headTag} />
-            ))}
-          </View>
-          <Text className={styles.headMeta}>
-            {listExercises.length} 个动作 · 共 {totalSets} 组
-          </Text>
-          {plan.startDate && !shared ? (
-            <Picker
-              mode="date"
-              value={plan.startDate}
-              start="2020-01-01"
-              end="2035-12-31"
-              onChange={(event) => changeStartDate(event.detail.value)}
-            >
-              <Text className={styles.headDate}>
-                开始于 {dayjs(plan.startDate).format('YYYY年M月D日')}
-              </Text>
-            </Picker>
-          ) : plan.startDate ? (
-            <Text className={styles.headDate}>
-              开始于 {dayjs(plan.startDate).format('YYYY年M月D日')}
-            </Text>
+      <View className={styles.planHeaderWrap}>
+        <View
+          className={classnames(
+            homeStyles.planCard,
+            headerBg && homeStyles.planCardWithImage,
+            isToday && homeStyles.planCardToday
+          )}
+        >
+          {headerBg ? (
+            <>
+              <Image className={homeStyles.cardImage} src={headerBg} mode="aspectFill" />
+              <View className={homeStyles.cardScrim} />
+            </>
           ) : null}
-        </View>
-        <View className={styles.headSide}>
-          <Image
-            className={styles.headArt}
-            src={muscleImageOf(primary) ?? ''}
-            mode="aspectFill"
-          />
+
+          <View className={homeStyles.planCardBody}>
+            <View className={homeStyles.planTop}>
+              {plan.startDate && !shared ? (
+                <Picker
+                  mode="date"
+                  value={plan.startDate}
+                  start="2020-01-01"
+                  end="2035-12-31"
+                  onChange={(event) => changeStartDate(event.detail.value)}
+                >
+                  <Text className={homeStyles.planDate}>
+                    {dayjs(plan.startDate).format('M月D日')}
+                    {isToday ? '（今日）' : isFuture ? '（未来）' : ''}
+                  </Text>
+                </Picker>
+              ) : (
+                <Text className={homeStyles.planDate}>
+                  {plan.startDate
+                    ? `${dayjs(plan.startDate).format('M月D日')}${
+                        isToday ? '（今日）' : isFuture ? '（未来）' : ''
+                      }`
+                    : '未设置日期'}
+                </Text>
+              )}
+              <Text className={statusClass}>{statusText}</Text>
+            </View>
+
+            <View className={homeStyles.planNameRow}>
+              {editingName ? (
+                <Input
+                  className={styles.planHeaderNameInput}
+                  value={nameDraft}
+                  autoFocus
+                  maxlength={16}
+                  confirmType="done"
+                  onInput={(event) => setNameDraft(event.detail.value)}
+                  onBlur={() => commitName()}
+                  onConfirm={(event) => commitName(event.detail.value)}
+                />
+              ) : (
+                <Text className={homeStyles.planCardName} onClick={beginNameEdit}>
+                  {displayPlanName(plan)}
+                </Text>
+              )}
+            </View>
+
+            <View className={homeStyles.planCardTags} onClick={openPlanSettings}>
+              {plan.exercises.length ? (
+                muscleTags.map((muscle, index) => (
+                  <MuscleTag
+                    key={muscle}
+                    muscle={muscle}
+                    solid={index === 0}
+                    className={homeStyles.planTag}
+                  />
+                ))
+              ) : (
+                <Text className={homeStyles.noMuscle}>还没有动作</Text>
+              )}
+            </View>
+
+            <View className={homeStyles.statsRow}>
+              <View className={homeStyles.statItem}>
+                <Text className={homeStyles.statValue}>
+                  {cardioOnly ? (
+                    headerCardioMin ? (
+                      <>
+                        {headerCardioMin}
+                        <Text className={homeStyles.statUnit}>min</Text>
+                      </>
+                    ) : (
+                      '—'
+                    )
+                  ) : (
+                    <>
+                      {planRecord ? formatVolume(sessionTotalWeight(planRecord)) : '—'}
+                      {planRecord ? <Text className={homeStyles.statUnit}>kg</Text> : null}
+                    </>
+                  )}
+                </Text>
+                <Text className={homeStyles.statLabel}>
+                  {cardioOnly ? '总时长' : '总重量'}
+                </Text>
+              </View>
+              <View className={homeStyles.statDivider} />
+              <View className={homeStyles.statItem}>
+                <Text className={homeStyles.statValue}>
+                  {cardioOnly ? (
+                    headerCardioKm !== null ? (
+                      <>
+                        {headerCardioKm}
+                        <Text className={homeStyles.statUnit}>km</Text>
+                      </>
+                    ) : (
+                      '—'
+                    )
+                  ) : (
+                    <>
+                      {planRecord ? sessionTotalSets(planRecord) : '—'}
+                      {planRecord ? <Text className={homeStyles.statUnit}>组</Text> : null}
+                    </>
+                  )}
+                </Text>
+                <Text className={homeStyles.statLabel}>
+                  {cardioOnly ? '总距离' : '总组数'}
+                </Text>
+              </View>
+              <View className={homeStyles.statDivider} />
+              <View className={homeStyles.statItem}>
+                <Text className={homeStyles.statValue}>
+                  {listExercises.length}
+                  <Text className={homeStyles.statUnit}>个</Text>
+                </Text>
+                <Text className={homeStyles.statLabel}>动作数</Text>
+              </View>
+              <View className={homeStyles.statDivider} />
+              <View className={homeStyles.statItem}>
+                <Text className={homeStyles.statValue}>
+                  {headerBurn.value !== null ? (
+                    <>
+                      {headerBurn.estimated ? (
+                        <Text className={homeStyles.statEstimate}>≈</Text>
+                      ) : null}
+                      {headerBurn.value}
+                      <Text className={homeStyles.statUnit}>kcal</Text>
+                    </>
+                  ) : (
+                    '—'
+                  )}
+                </Text>
+                <Text className={homeStyles.statLabel}>消耗</Text>
+              </View>
+            </View>
+          </View>
         </View>
       </View>
 
