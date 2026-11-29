@@ -79,40 +79,226 @@
 }
 
 /* 训练部位选择 */
-.muscleHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
 .muscleHeadText {
   flex: 1;
   min-width: 0;
 }
 
-.muscleArt {
-  flex-shrink: 0;
-  width: 108rpx;
-  height: 108rpx;
-  margin-left: $spacing-sm;
-  border-radius: $radius-md;
-  background: $color-bg-deep;
-  border: 2rpx solid rgba(255, 107, 44, 0.35);
+.musclePanel {
+  position: relative;
+  overflow: hidden;
+  margin-top: $spacing-md;
+  padding: $spacing-lg;
+  border: $border-hard solid $color-border;
+  border-radius: $radius-lg;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(255, 107, 44, 0.16), transparent 34%),
+    radial-gradient(circle at 0% 100%, rgba(77, 141, 255, 0.09), transparent 34%),
+    linear-gradient(145deg, rgba(255, 255, 255, 0.04), transparent 52%),
+    $color-bg-hover;
+  box-shadow: $shadow-card;
 }
 
-.muscleGrid {
+:global(.theme-light) .musclePanel {
+  background:
+    radial-gradient(circle at 100% 0%, rgba(255, 107, 44, 0.12), transparent 36%),
+    radial-gradient(circle at 0% 100%, rgba(77, 141, 255, 0.08), transparent 34%),
+    $color-bg-card;
+}
+
+.musclePanelGlow {
+  position: absolute;
+  top: -110rpx;
+  right: -90rpx;
+  width: 280rpx;
+  height: 280rpx;
+  border: 22rpx solid rgba(255, 107, 44, 0.045);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.muscleWatermark {
+  position: absolute;
+  top: 90rpx;
+  right: -10rpx;
+  font-size: 112rpx;
+  font-weight: 900;
+  letter-spacing: -8rpx;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.025);
+  pointer-events: none;
+}
+
+:global(.theme-light) .muscleWatermark {
+  color: rgba(20, 20, 26, 0.035);
+}
+
+.musclePanelHead {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.musclePanelTitle {
+  display: block;
+  font-size: $font-size-lg;
+  font-weight: 900;
+  letter-spacing: -0.5rpx;
+  color: $color-text-primary;
+}
+
+.requiredBadge {
+  flex-shrink: 0;
+  margin-left: $spacing-sm;
+  padding: 4rpx 12rpx;
+  border-radius: $radius-round;
+  border: 2rpx solid rgba(255, 107, 44, 0.4);
+  background: rgba(255, 107, 44, 0.1);
+  font-size: 18rpx;
+  font-weight: 700;
+  color: $color-primary;
+  white-space: nowrap;
+}
+
+.selectionSummary {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: $spacing-md;
+}
+
+.summaryPrimary,
+.summarySecondary,
+.summaryEmpty {
+  margin: 0 8rpx 8rpx 0;
+  padding: 6rpx 14rpx;
+  border-radius: $radius-sm;
+  font-size: $font-size-xs;
+  font-weight: 700;
+}
+
+.summaryPrimary {
+  background: $color-primary;
+  color: $color-text-inverse;
+}
+
+.summarySecondary {
+  border: 2rpx solid rgba(77, 141, 255, 0.5);
+  background: rgba(77, 141, 255, 0.12);
+  color: #6ea6ff;
+}
+
+.summaryEmpty {
+  border: 2rpx dashed $color-border;
+  color: $color-text-tertiary;
+}
+
+.muscleMatrix {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10rpx;
+  margin-top: 4rpx;
+}
+
+.muscleTile {
+  position: relative;
+  min-width: 0;
+  height: 126rpx;
+  overflow: hidden;
+  padding: 14rpx 12rpx;
+  box-sizing: border-box;
+  border: 2rpx solid $color-border;
+  border-radius: $radius-md;
+  background: $color-bg-card;
+
+  &:active {
+    opacity: 0.82;
+  }
+}
+
+.muscleTileCode {
+  position: relative;
+  z-index: 1;
+  display: block;
+  overflow: hidden;
+  font-size: 16rpx;
+  font-weight: 800;
+  letter-spacing: 1rpx;
+  color: $color-text-disabled;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.muscleTileName {
+  position: relative;
+  z-index: 1;
+  display: block;
+  margin-top: 26rpx;
+  font-size: $font-size-sm;
+  font-weight: 800;
+  color: $color-text-secondary;
+}
+
+.muscleTileRing {
+  position: absolute;
+  right: -24rpx;
+  bottom: -30rpx;
+  width: 86rpx;
+  height: 86rpx;
+  border: 12rpx solid rgba(255, 255, 255, 0.035);
+  border-radius: 50%;
+}
+
+.muscleTileActive {
+  border-color: $color-primary;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.16), transparent 44%),
+    $color-primary;
+  box-shadow: 0 6rpx 0 $color-hard-shadow-primary, 0 0 24rpx rgba(255, 107, 44, 0.2);
+}
+
+.muscleTileActive .muscleTileCode,
+.muscleTileActive .muscleTileName {
+  color: $color-text-inverse;
+}
+
+.muscleTileActive .muscleTileRing {
+  border-color: rgba(16, 16, 20, 0.12);
+}
+
+.secondaryBlock {
+  position: relative;
+  z-index: 1;
+  margin-top: $spacing-md;
+  padding-top: $spacing-md;
+  border-top: 2rpx solid $color-divider;
+}
+
+.secondaryTitle {
+  display: block;
+  font-size: $font-size-sm;
+  font-weight: 700;
+  color: $color-text-primary;
+}
+
+.secondaryGrid {
   display: flex;
   flex-wrap: wrap;
   margin-top: $spacing-xs;
 }
 
 .muscleChip {
-  height: 64rpx;
-  margin: $spacing-xs $spacing-xs 0 0;
-  padding: 0 $spacing-md;
+  min-height: 56rpx;
+  margin: 0 $spacing-xs $spacing-xs 0;
+  padding: 0 18rpx;
   border: 2rpx solid $color-border;
-  border-radius: $radius-round;
-  background: $color-bg-hover;
+  border-radius: $radius-sm;
+  background: $color-bg-card;
   @include flex-center;
 
   &:active {
@@ -120,8 +306,17 @@
   }
 }
 
+.muscleChipActive {
+  border-color: #4d8dff;
+  background: rgba(77, 141, 255, 0.14);
+
+  .muscleChipText {
+    color: #6ea6ff;
+  }
+}
+
 .muscleChipText {
-  font-size: $font-size-sm;
+  font-size: $font-size-xs;
   color: $color-text-secondary;
   line-height: 1;
 }
@@ -139,6 +334,28 @@
 
 .muscleChipDisabled .muscleChipText {
   color: $color-text-disabled;
+}
+
+.muscleLegend {
+  display: flex;
+  align-items: center;
+  margin-top: $spacing-sm;
+  font-size: 18rpx;
+}
+
+.legendPrimary {
+  margin-right: $spacing-md;
+  color: $color-primary;
+}
+
+.legendSecondary {
+  margin-right: $spacing-md;
+  color: #6ea6ff;
+}
+
+.legendHint {
+  margin-left: auto;
+  color: $color-text-tertiary;
 }
 
 /* 次训部位折叠头：没选时只占一行，不挤压下方空间 */

@@ -13,7 +13,6 @@ import {
   DEFAULT_WEIGHT,
   cardioFieldsOf,
   equipmentNamePlaceholder,
-  MUSCLE_COLORS,
   MUSCLE_GROUPS,
   MUSCLE_LABELS,
   paceTextOf,
@@ -46,7 +45,7 @@ import {
   variantFingerprint
 } from '@/utils/workout';
 import { estimateStartWeight } from '@/utils/strengthEstimate';
-import { formatVolume, withAlpha } from '@/utils/format';
+import { formatVolume } from '@/utils/format';
 import { muscleImageOf } from '@/utils/muscleImage';
 import { uid } from '@/utils/id';
 import {
@@ -61,7 +60,6 @@ import {
 } from '@/data/exerciseVariants';
 import { clearPlanDraft, loadPlanDraft, savePlanDraft, type PlanDraft } from '@/utils/planDraft';
 import { shareExercisesOf } from '@/utils/planShare';
-import { MUSCLE_ART } from '@/assets/muscles/art';
 import ScrollLock from '@/components/ScrollLock';
 import ExercisePicker, { type PickedExercise } from '@/components/ExercisePicker';
 import MuscleTag from '@/components/MuscleTag';
@@ -71,11 +69,47 @@ import { type ExerciseHistoryRecord } from '@/components/ExerciseHistorySheet';
 import { usePageTheme } from '@/hooks/usePageTheme';
 import styles from './index.module.scss';
 
+const PLAN_MUSCLE_GROUPS = MUSCLE_GROUPS.filter((muscle) => muscle !== 'other');
+
+const PLAN_MUSCLE_CODES: Record<MuscleGroup, string> = {
+  chest: 'CHEST',
+  back: 'BACK',
+  legs: 'LEGS',
+  shoulders: 'SHOULDERS',
+  biceps: 'BICEPS',
+  triceps: 'TRICEPS',
+  core: 'CORE',
+  cardio: 'CARDIO',
+  fullbody: 'FULL BODY',
+  other: 'OTHER'
+};
+
+const PLAN_MUSCLE_LABELS: Record<MuscleGroup, string> = {
+  ...MUSCLE_LABELS,
+  biceps: '肱二头',
+  triceps: '肱三头'
+};
+
+interface MuscleTileProps {
+  muscle: MuscleGroup;
+  active: boolean;
+  onClick: () => void;
+}
+
+const MuscleTile: React.FC<MuscleTileProps> = ({ muscle, active, onClick }) => (
+  <View
+    className={classnames(styles.muscleTile, active && styles.muscleTileActive)}
+    onClick={onClick}
+  >
+    <Text className={styles.muscleTileCode}>{PLAN_MUSCLE_CODES[muscle]}</Text>
+    <Text className={styles.muscleTileName}>{PLAN_MUSCLE_LABELS[muscle]}</Text>
+    <View className={styles.muscleTileRing} />
+  </View>
+);
+
 interface MuscleChipProps {
   muscle: MuscleGroup;
   active: boolean;
-  /** 主训用实心色块，次训用浅色描边，便于区分主次 */
-  solid?: boolean;
   /** 灰掉且不可点（主训已经选过的部位，次训里不能再选） */
   disabled?: boolean;
   onClick: () => void;
@@ -84,32 +118,23 @@ interface MuscleChipProps {
 const MuscleChip: React.FC<MuscleChipProps> = ({
   muscle,
   active,
-  solid = false,
   disabled = false,
   onClick
-}) => {
-  const color = MUSCLE_COLORS[muscle];
-  const style = disabled
-    ? undefined
-    : active
-      ? solid
-        ? { backgroundColor: color, borderColor: color }
-        : { backgroundColor: withAlpha(color, 0.18), borderColor: color }
-      : undefined;
-  const textStyle = disabled ? undefined : active ? { color: solid ? '#101014' : color } : undefined;
-
-  return (
-    <View
-      className={classnames(styles.muscleChip, disabled && styles.muscleChipDisabled)}
-      style={style}
-      onClick={disabled ? undefined : onClick}
-    >
-      <Text className={styles.muscleChipText} style={textStyle}>
-        {MUSCLE_LABELS[muscle]}
-      </Text>
-    </View>
-  );
-};
+}) => (
+  <View
+    className={classnames(
+      styles.muscleChip,
+      active && styles.muscleChipActive,
+      disabled && styles.muscleChipDisabled
+    )}
+    onClick={disabled ? undefined : onClick}
+  >
+    <Text className={styles.muscleChipText}>
+      {PLAN_MUSCLE_LABELS[muscle]}
+      {active ? ' ✓' : ''}
+    </Text>
+  </View>
+);
 
 interface PlanSetRowProps {
   /** 组编号文案：普通组「2」，递减组「2-1 递减」 */
@@ -257,7 +282,7 @@ const PlanEditPage: React.FC = () => {
   const [primaryMuscle, setPrimaryMuscle] = useState<MuscleGroup | null>(null);
   const [secondaryMuscles, setSecondaryMuscles] = useState<MuscleGroup[]>([]);
   /** 次训部位默认收起，没选就直接不占空间 */
-  const [secondaryOpen, setSecondaryOpen] = useState(false);
+  const [secondaryOpen, setSecondaryOpen] = useState(true);
   /** 上一次自动填进去的名称：名称还是它（或空）时，换主训部位可以整体替换 */
   const autoNameRef = useRef('');
   const [pickerVisible, setPickerVisible] = useState(false);
@@ -553,6 +578,7 @@ const PlanEditPage: React.FC = () => {
    */
   const pickPrimary = (muscle: MuscleGroup) => {
     setPrimaryMuscle(muscle);
+    setSecondaryMuscles((prev) => prev.filter((item) => item !== muscle));
     setName((prev) => {
       const untouched = !prev.trim() || prev === autoNameRef.current;
       if (!untouched) return prev;
@@ -1358,25 +1384,82 @@ const PlanEditPage: React.FC = () => {
 
         <View className={styles.cardDivider} />
 
-        <View className={styles.muscleHead}>
-          <View className={styles.muscleHeadText}>
-            <Text className={styles.fieldLabel}>主训部位</Text>
-            <Text className={styles.fieldHint}>必选 · 决定计划详情页展示的训练部位图</Text>
+        <View className={styles.musclePanel}>
+          <View className={styles.musclePanelGlow} />
+          <Text className={styles.muscleWatermark}>TRAIN</Text>
+
+          <View className={styles.musclePanelHead}>
+            <View className={styles.muscleHeadText}>
+              <Text className={styles.musclePanelTitle}>选择训练部位</Text>
+              <Text className={styles.fieldHint}>
+                主训决定计划归类和详情页背景，次训用于统计
+              </Text>
+            </View>
+            <Text className={styles.requiredBadge}>主训必选</Text>
           </View>
-          {primaryMuscle ? (
-            <Image className={styles.muscleArt} src={MUSCLE_ART[primaryMuscle]} mode="aspectFit" />
-          ) : null}
-        </View>
-        <View className={styles.muscleGrid}>
-          {MUSCLE_GROUPS.map((muscle) => (
-            <MuscleChip
-              key={muscle}
-              muscle={muscle}
-              solid
-              active={primaryMuscle === muscle}
-              onClick={() => pickPrimary(muscle)}
-            />
-          ))}
+
+          <View className={styles.selectionSummary}>
+            {primaryMuscle ? (
+              <Text className={styles.summaryPrimary}>
+                主训 · {PLAN_MUSCLE_LABELS[primaryMuscle]}
+              </Text>
+            ) : (
+              <Text className={styles.summaryEmpty}>请选择主训部位</Text>
+            )}
+            {secondaryMuscles.map((muscle) => (
+              <Text key={muscle} className={styles.summarySecondary}>
+                次训 · {PLAN_MUSCLE_LABELS[muscle]}
+              </Text>
+            ))}
+          </View>
+
+          <View className={styles.muscleMatrix}>
+            {PLAN_MUSCLE_GROUPS.map((muscle) => (
+              <MuscleTile
+                key={muscle}
+                muscle={muscle}
+                active={primaryMuscle === muscle}
+                onClick={() => pickPrimary(muscle)}
+              />
+            ))}
+          </View>
+
+          <View className={styles.secondaryBlock}>
+            <View
+              className={styles.secondaryHead}
+              onClick={() => setSecondaryOpen((prev) => !prev)}
+            >
+              <View className={styles.muscleHeadText}>
+                <Text className={styles.secondaryTitle}>补充次训部位</Text>
+                <Text className={styles.fieldHint}>
+                  {secondaryMuscles.length
+                    ? `已选 ${secondaryMuscles.length} 个`
+                    : '可多选，没别的就留空'}
+                </Text>
+              </View>
+              <Text className={styles.secondaryToggle}>{secondaryOpen ? '收起' : '＋'}</Text>
+            </View>
+
+            {secondaryOpen ? (
+              <View className={styles.secondaryGrid}>
+                {PLAN_MUSCLE_GROUPS.map((muscle) => (
+                  <MuscleChip
+                    key={muscle}
+                    muscle={muscle}
+                    active={secondaryMuscles.includes(muscle)}
+                    disabled={primaryMuscle === muscle}
+                    onClick={() => toggleSecondary(muscle)}
+                  />
+                ))}
+              </View>
+            ) : null}
+
+            <View className={styles.muscleLegend}>
+              <Text className={styles.legendPrimary}>■ 主训</Text>
+              <Text className={styles.legendSecondary}>■ 次训</Text>
+              <Text className={styles.legendHint}>点击矩阵切换主训</Text>
+            </View>
+          </View>
         </View>
 
         {showHistory ? (
@@ -1420,35 +1503,6 @@ const PlanEditPage: React.FC = () => {
                 </View>
               )
             ) : null}
-          </View>
-        ) : null}
-
-        <View className={styles.cardDivider} />
-
-        <View className={styles.secondaryHead} onClick={() => setSecondaryOpen((prev) => !prev)}>
-          <View className={styles.muscleHeadText}>
-            <Text className={styles.fieldLabel}>次训部位</Text>
-            {secondaryMuscles.length ? (
-              <Text className={styles.fieldHint}>
-                {secondaryMuscles.map((muscle) => MUSCLE_LABELS[muscle]).join(' · ')}
-              </Text>
-            ) : (
-              <Text className={styles.fieldHint}>可多选，没别的就留空</Text>
-            )}
-          </View>
-          <Text className={styles.secondaryToggle}>{secondaryOpen ? '收起' : '＋'}</Text>
-        </View>
-        {secondaryOpen ? (
-          <View className={styles.muscleGrid}>
-            {MUSCLE_GROUPS.map((muscle) => (
-              <MuscleChip
-                key={muscle}
-                muscle={muscle}
-                active={secondaryMuscles.includes(muscle)}
-                disabled={primaryMuscle === muscle}
-                onClick={() => toggleSecondary(muscle)}
-              />
-            ))}
           </View>
         ) : null}
 
