@@ -26,7 +26,6 @@ export default defineConfig<'webpack5'>(async (merge, { command, mode }) => {
         { from: 'src/assets/audio', to: `${process.env.TARO_OUTPUT_DIR || 'dist'}/assets/audio` },
         { from: 'src/assets/foods', to: `${process.env.TARO_OUTPUT_DIR || 'dist'}/assets/foods` },
         { from: 'src/assets/muscle', to: `${process.env.TARO_OUTPUT_DIR || 'dist'}/assets/muscle` },
-        { from: 'src/assets/muscle-art', to: `${process.env.TARO_OUTPUT_DIR || 'dist'}/assets/muscle-art` },
         { from: 'src/assets/body-art', to: `${process.env.TARO_OUTPUT_DIR || 'dist'}/assets/body-art` },
         {
           from: 'src/subpackages/template/assets/warmup',

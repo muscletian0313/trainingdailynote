@@ -1,8 +1,17 @@
-import type { ExerciseVariants, MuscleGroup, Plan, PlanExercise, PlanSet } from '@/types';
+import type {
+  CardioFieldKey,
+  CardioIntensity,
+  ExerciseVariants,
+  MuscleGroup,
+  Plan,
+  PlanExercise,
+  PlanSet
+} from '@/types';
 import { DEFAULT_REST } from '@/constants';
 import { uid } from '@/utils/id';
 import { cloudFile } from '@/utils/cloudAsset';
 import { muscleImageOf } from '@/utils/muscleImage';
+import { FEATURED_DAY_TEMPLATES, FEATURED_PROGRAMS } from '@/data/featuredPrograms';
 
 /**
  * 单组目标：重量 kg × 次数。
@@ -13,12 +22,20 @@ interface TemplateSet {
   reps: number;
 }
 
-interface TemplateExercise {
+export interface TemplateExercise {
   exerciseId: string;
   /** 变式（上斜 / 对握 / 单手这类），不填就走动作默认值 */
   variants?: ExerciseVariants;
   sets: TemplateSet[];
   restSeconds?: number;
+  /** 有氧目标时长；有值时训练页会按一条有氧记录预填 */
+  targetDurationMin?: number;
+  /** 有氧目标强度 */
+  targetIntensity?: CardioIntensity;
+  /** 跑步机速度 / 坡度、跳绳个数等器械目标 */
+  cardioTarget?: Partial<Record<CardioFieldKey, number | string>>;
+  /** 动作级提示，导入计划后会在训练页保留 */
+  note?: string;
 }
 
 /** 热身激活里的一项：泡沫轴放松 / 动态拉伸 / 激活动作 */
@@ -46,6 +63,8 @@ export type TemplateLevel = 'beginner' | 'intermediate' | 'advanced';
 
 export interface WorkoutTemplate {
   id: string;
+  /** 同一套多日计划共用 programId，避免不同 3/4/5 分化互相混在一起 */
+  programId?: string;
   name: string;
   /** 一句话卖点，放卡片副标题，比名字更抓人 */
   tagline: string;
@@ -61,6 +80,8 @@ export interface WorkoutTemplate {
   warmup?: TemplateWarmup;
   /** 详情页的训练说明：递进逻辑、力竭规则这类不进数据结构的话 */
   notes?: string[];
+  /** 本训练日结束后额外休息一天，用于 PHAT / 上下肢等不完全连续排期 */
+  restAfter?: boolean;
 }
 
 /**
@@ -69,6 +90,7 @@ export interface WorkoutTemplate {
  * 认不出来的自定义模版只跟自己做一组，避免把别的分化混进来。
  */
 export function templateFamilyOf(template: WorkoutTemplate): string {
+  if (template.programId) return `program:${template.programId}`;
   if (template.split) return `split-${template.split}`;
   if (['tpl-push-day', 'tpl-pull-day', 'tpl-leg-day'].includes(template.id)) {
     return 'split-3';
@@ -83,7 +105,7 @@ export function templateFamilyOf(template: WorkoutTemplate): string {
  * 推 / 拉 / 腿各一套，新老派结合，核心是 RPE8 留余量、大重量不力竭、下肢重单侧。
  * 组次照原文，重量是「普通健身者」参考值，用户套用后可以自己改。
  */
-export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
+const BASE_WORKOUT_TEMPLATES: WorkoutTemplate[] = [
   {
     id: 'tpl-push-day',
     name: '推日 · 胸肩三头',
@@ -405,6 +427,13 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
   }
 ];
 
+export { FEATURED_PROGRAMS };
+
+export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
+  ...BASE_WORKOUT_TEMPLATES,
+  ...FEATURED_DAY_TEMPLATES
+];
+
 /** 难度文案 */
 export const TEMPLATE_LEVEL_LABELS: Record<TemplateLevel, string> = {
   beginner: '新手',
@@ -427,6 +456,10 @@ export function templateToPlan(template: WorkoutTemplate): Plan {
     exerciseId: item.exerciseId,
     variants: item.variants,
     restSeconds: item.restSeconds ?? DEFAULT_REST,
+    targetDurationMin: item.targetDurationMin,
+    targetIntensity: item.targetIntensity,
+    cardioTarget: item.cardioTarget,
+    note: item.note,
     sets: item.sets.map<PlanSet>((set) => ({
       id: uid('ps'),
       weight: set.weight,

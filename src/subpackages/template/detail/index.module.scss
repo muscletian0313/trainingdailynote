@@ -39,6 +39,119 @@
   color: $color-text-primary;
 }
 
+.programDayName {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 26rpx;
+  font-weight: 700;
+  color: $color-primary;
+}
+
+/* 热门计划导览：先看几分化、怎么练、练哪里，再看具体训练日 */
+.programOverview {
+  margin-top: 22rpx;
+  padding: 24rpx;
+  border: 2rpx solid rgba(255, 107, 44, 0.34);
+  border-radius: $radius-lg;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(255, 107, 44, 0.12), transparent 38%),
+    $color-bg-card;
+  box-shadow: $shadow-card;
+}
+
+.programBadges {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.programBadgeMain,
+.programBadge {
+  margin: 0 10rpx 10rpx 0;
+  padding: 6rpx 14rpx;
+  border-radius: $radius-sm;
+  font-size: $font-size-xs;
+  font-weight: 700;
+}
+
+.programBadgeMain {
+  background: $color-primary;
+  color: $color-text-inverse;
+}
+
+.programBadge {
+  border: 2rpx solid $color-border;
+  background: $color-bg-hover;
+  color: $color-text-secondary;
+}
+
+.programAudience {
+  display: block;
+  margin-top: 4rpx;
+  font-size: $font-size-sm;
+  line-height: 1.65;
+  color: $color-text-secondary;
+}
+
+.programSectionTitle {
+  display: block;
+  margin-top: $spacing-md;
+  font-size: $font-size-sm;
+  font-weight: 800;
+  color: $color-text-primary;
+}
+
+.programGuide {
+  margin-top: 8rpx;
+}
+
+.programGuideRow {
+  display: flex;
+  align-items: flex-start;
+  margin-top: 8rpx;
+}
+
+.programGuideIndex {
+  flex-shrink: 0;
+  width: 34rpx;
+  height: 34rpx;
+  margin-right: 10rpx;
+  border-radius: 50%;
+  background: $color-primary-soft;
+  text-align: center;
+  font-size: 18rpx;
+  font-weight: 800;
+  line-height: 34rpx;
+  color: $color-primary;
+}
+
+.programGuideText {
+  flex: 1;
+  min-width: 0;
+  font-size: $font-size-xs;
+  line-height: 1.65;
+  color: $color-text-secondary;
+}
+
+.programMuscles {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 8rpx;
+}
+
+.programMuscleTag {
+  margin: 0 8rpx 8rpx 0;
+}
+
+.programSource {
+  display: block;
+  margin-top: $spacing-sm;
+  padding-top: $spacing-sm;
+  border-top: 2rpx solid $color-divider;
+  font-size: 19rpx;
+  line-height: 1.55;
+  color: $color-text-tertiary;
+}
+
 /* 大图头图 */
 .heroWrap {
   position: relative;
@@ -339,6 +452,38 @@
 /* 展开后的组次编辑：框体、间距和编辑计划页一致 */
 .setPanel {
   margin-top: 4rpx;
+}
+
+.cardioPanel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24rpx;
+  margin-top: 20rpx;
+  padding: 24rpx;
+  border: 2rpx solid rgba(255, 107, 44, 0.24);
+  border-radius: $radius-md;
+  background: rgba(255, 107, 44, 0.08);
+}
+
+.cardioPanelLabel {
+  display: block;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.cardioPanelValue {
+  display: block;
+  margin-top: 6rpx;
+  font-size: $font-size-md;
+  font-weight: 800;
+  color: $color-text-primary;
+}
+
+.cardioPanelUnit {
+  font-size: $font-size-xs;
+  font-weight: 500;
+  color: $color-text-tertiary;
 }
 
 .setHead {

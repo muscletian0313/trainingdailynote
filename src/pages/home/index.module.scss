@@ -651,6 +651,11 @@
   margin: 0 -8rpx;
 }
 
+.templateCount {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
 .templateCard {
   position: relative;
   display: flex;
@@ -677,10 +682,32 @@
   background: #161816;
 }
 
+.templateDaysBadge {
+  position: absolute;
+  top: 12rpx;
+  right: 12rpx;
+  max-width: calc(100% - 24rpx);
+  padding: 5rpx 10rpx;
+  border-radius: $radius-sm;
+  background: rgba(9, 9, 13, 0.76);
+  border: 1rpx solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8rpx);
+}
+
+.templateDaysText {
+  overflow: hidden;
+  font-size: 18rpx;
+  font-weight: 700;
+  color: #ffad78;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 /* 下方文字区 */
 .templateBody {
   display: flex;
   flex-direction: column;
+  flex: 1;
   padding: 14rpx 16rpx 18rpx;
 }
 
@@ -690,9 +717,16 @@
   line-height: 1.2;
   letter-spacing: 1rpx;
   color: #ffffff;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  min-height: 72rpx;
+}
+
+.templateTagline {
+  display: block;
+  min-height: 58rpx;
+  margin-top: 8rpx;
+  font-size: 20rpx;
+  line-height: 1.45;
+  color: #a8a8b0;
 }
 
 /* 「胸肩三头」与右侧橙色进入按钮同一行 */
@@ -707,10 +741,8 @@
 .templateSplit {
   flex: 1;
   min-width: 0;
-  font-size: 20rpx;
-  font-weight: 700;
-  letter-spacing: 1rpx;
-  color: #ffb27a;
+  font-size: 18rpx;
+  color: #777781;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;

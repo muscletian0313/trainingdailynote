@@ -17,7 +17,6 @@ import {
   isExerciseFinished,
   isPlanFinished,
   isSessionPaused,
-  isTimedExercise,
   planCardioTargetMin,
   planMuscleTags,
   sessionCardioDistanceKm,
@@ -25,8 +24,7 @@ import {
   sessionDoneSets,
   sessionDurationSec,
   sessionTotalSets,
-  sessionTotalWeight,
-  sessionVolume
+  sessionTotalWeight
 } from '@/utils/workout';
 import { motivationOfDay, MEAL_KEYS, MEAL_LABELS, SNACK_KEYS } from '@/constants';
 import MuscleTag from '@/components/MuscleTag';
@@ -35,8 +33,8 @@ import { dayTotals, mealTotals, resolveDietTarget } from '@/utils/diet';
 import { muscleImageOf } from '@/utils/muscleImage';
 import { cloudFile } from '@/utils/cloudAsset';
 import { usePageTheme } from '@/hooks/usePageTheme';
-import { WORKOUT_TEMPLATES, templateArtOf, type WorkoutTemplate } from '@/data/workoutTemplates';
-import { loadWorkoutTemplates } from '@/utils/templateLibrary';
+import { WORKOUT_TEMPLATES, templateArtOf } from '@/data/workoutTemplates';
+import { FEATURED_PROGRAMS, type WorkoutProgram } from '@/data/featuredPrograms';
 import styles from './index.module.scss';
 
 /** 「没有计划」空卡片的背景壁画 */
@@ -205,22 +203,6 @@ const HomePage: React.FC = () => {
     });
   };
 
-  /** 模版库：先用内置的撑住首屏，云端拉到了再替换 */
-  const [templates, setTemplates] = useState<WorkoutTemplate[]>(WORKOUT_TEMPLATES);
-  useEffect(() => {
-    let alive = true;
-    loadWorkoutTemplates()
-      .then((list) => {
-        if (alive) setTemplates(list);
-      })
-      .catch(() => {
-        // 读取失败就用内置模版，不打扰用户
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
-
   /** 有进行中的训练（空训练也算，可能是刚点开的自由训练） */
   const hasActive = !!active;
   const activePaused = isSessionPaused(active);
@@ -237,16 +219,6 @@ const HomePage: React.FC = () => {
         0
       )
     : 0;
-  const activePlanVolume = active
-    ? active.exercises.reduce(
-        (sum, item) =>
-          sum +
-          (isTimedExercise(item.exerciseId)
-            ? 0
-            : item.sets.reduce((acc, set) => acc + Math.abs(set.weight) * set.reps, 0)),
-        0
-      )
-    : 0;
   const activeDoneExercises = active
     ? active.exercises.filter(isExerciseFinished).length
     : 0;
@@ -260,7 +232,6 @@ const HomePage: React.FC = () => {
     return { done: String(Math.round(done)), plan: String(Math.round(plan)), unit: 'kg' };
   };
   const activeWeightPair = pairOf(active ? sessionTotalWeight(active) : 0, activePlanWeight);
-  const activeVolumePair = pairOf(active ? sessionVolume(active) : 0, activePlanVolume);
 
   // 秒级刷新，保证「已用时」实时跳动
   const [, setTick] = useState(0);
@@ -371,32 +342,40 @@ const HomePage: React.FC = () => {
     navigateTo({ url: '/pages/plan-edit/index' });
   };
 
-  /** 点模版卡 → 先看详情，详情页里再决定用不用 */
-  const openTemplate = (template: WorkoutTemplate) => {
-    navigateTo({ url: `/subpackages/template/detail/index?id=${template.id}` });
+  /** 点热门计划 → 进入程序导览和训练日详情 */
+  const openProgram = (program: WorkoutProgram) => {
+    navigateTo({ url: `/subpackages/template/detail/index?id=${program.leadId}` });
   };
 
-  /** 热门计划：首页先固定展示这两张（并排一行） */
-  const HOT_TEMPLATE_TITLES = ['三分化', '五分化'];
-
-  /** 热门计划卡：半宽竖版小图（上图下文），暗黑底 + 橙色，一行两张 */
-  const renderTemplateCard = (template: WorkoutTemplate, index: number) => {
-    const [headline, ...captionParts] = template.name.split('·');
-    const caption = captionParts.join('·').trim() || template.tagline;
-    /** 首页只占两位，标题先固定成「三分化 / 五分化」 */
-    const title = HOT_TEMPLATE_TITLES[index] ?? headline.trim();
+  /** 热门计划卡：标题、分化、适用引导，点击后先看完整说明 */
+  const renderProgramCard = (program: WorkoutProgram) => {
+    const lead =
+      WORKOUT_TEMPLATES.find((template) => template.id === program.leadId) ??
+      WORKOUT_TEMPLATES[0];
 
     return (
       <View
-        key={template.id}
+        key={program.id}
         className={styles.templateCard}
-        onClick={() => openTemplate(template)}
+        onClick={() => openProgram(program)}
       >
-        <Image className={styles.templateArt} src={templateArtOf(template)} mode='aspectFill' />
+        <Image
+          className={styles.templateArt}
+          src={lead ? templateArtOf(lead) ?? '' : ''}
+          mode='aspectFill'
+        />
+        <View className={styles.templateDaysBadge}>
+          <Text className={styles.templateDaysText}>{program.splitLabel}</Text>
+        </View>
         <View className={styles.templateBody}>
-          <Text className={styles.templateName}>{title}</Text>
+          <Text className={styles.templateName} numberOfLines={2}>
+            {program.name}
+          </Text>
+          <Text className={styles.templateTagline} numberOfLines={2}>
+            {program.tagline}
+          </Text>
           <View className={styles.templateMeta}>
-            <Text className={styles.templateSplit}>{caption}</Text>
+            <Text className={styles.templateSplit}>{program.audience}</Text>
             <View className={styles.templateArrow}>
               <Text className={styles.templateArrowIcon}>→</Text>
             </View>
@@ -748,10 +727,11 @@ const HomePage: React.FC = () => {
 
           <View className={styles.sectionHeader}>
             <Text className={styles.sectionTitle}>热门计划</Text>
+            <Text className={styles.templateCount}>10 套精选</Text>
           </View>
 
           <View className={styles.templateSection}>
-            {templates.slice(0, 2).map(renderTemplateCard)}
+            {FEATURED_PROGRAMS.map(renderProgramCard)}
           </View>
         </>
       ) : (

@@ -10,8 +10,8 @@ import {
 } from '@/store/useExerciseStore';
 import { usePlanStore } from '@/store/usePlanStore';
 import { navigateBack, navigateTo, showActionSheet, showModal, showToast, switchTab } from '@/utils/taro';
-import { DEFAULT_REST, REST_OPTIONS } from '@/constants';
-import type { ExerciseVariants } from '@/types';
+import { DEFAULT_REST, REST_OPTIONS, getCardioIntensityLabel } from '@/constants';
+import type { CardioFieldKey, CardioIntensity, ExerciseVariants } from '@/types';
 import { variantBadges } from '@/data/exerciseVariants';
 import MuscleTag from '@/components/MuscleTag';
 import ActionSheet from '@/components/ActionSheet';
@@ -19,11 +19,13 @@ import ExercisePicker, { type PickedExercise } from '@/components/ExercisePicker
 import { uid } from '@/utils/id';
 import {
   WORKOUT_TEMPLATES,
+  TEMPLATE_LEVEL_LABELS,
   templateArtOf,
   templateFamilyOf,
   templateToPlan,
   type WorkoutTemplate
 } from '@/data/workoutTemplates';
+import { FEATURED_PROGRAMS, type WorkoutProgram } from '@/data/featuredPrograms';
 import { loadWorkoutTemplates } from '@/utils/templateLibrary';
 import styles from './index.module.scss';
 
@@ -41,6 +43,9 @@ interface DraftExercise {
   variants?: ExerciseVariants;
   sets: DraftSet[];
   restSeconds: number;
+  targetDurationMin?: number;
+  targetIntensity?: CardioIntensity;
+  cardioTarget?: Partial<Record<CardioFieldKey, number | string>>;
 }
 
 /** 组行：和编辑计划页同一套框体（组号 + 重量框 + × + 次数框 + 删除） */
@@ -163,6 +168,15 @@ const TemplateDetailPage: React.FC = () => {
     () => allTemplates.find((t) => t.id === currentId) ?? allTemplates[0] ?? null,
     [allTemplates, currentId]
   );
+  const program: WorkoutProgram | undefined = useMemo(
+    () =>
+      FEATURED_PROGRAMS.find(
+        (item) =>
+          item.id === template?.programId ||
+          item.dayIds.includes(template?.id ?? '')
+      ),
+    [template?.id, template?.programId]
+  );
 
   /** 换 Day 或云端模板刷新时，把草稿重置成模板初始值 */
   useEffect(() => {
@@ -180,7 +194,10 @@ const TemplateDetailPage: React.FC = () => {
           weight: set.weight,
           reps: set.reps
         })),
-        restSeconds: item.restSeconds ?? DEFAULT_REST
+        restSeconds: item.restSeconds ?? DEFAULT_REST,
+        targetDurationMin: item.targetDurationMin,
+        targetIntensity: item.targetIntensity,
+        cardioTarget: item.cardioTarget
       }))
     );
     setOpenKey(null);
@@ -208,6 +225,14 @@ const TemplateDetailPage: React.FC = () => {
   /** 同一个分化里的训练日：三分化只有推 / 拉 / 腿，四分化、五分化各自成组 */
   const dayTemplates = allTemplates.filter(
     (item) => templateFamilyOf(item) === templateFamilyOf(template)
+  );
+  const programMuscles = Array.from(
+    new Set(
+      dayTemplates.flatMap((day) => [
+        day.primaryMuscle,
+        ...(day.secondaryMuscles ?? [])
+      ])
+    )
   );
 
   const updateDraft = (key: string, patch: Partial<DraftExercise>) => {
@@ -305,8 +330,19 @@ const TemplateDetailPage: React.FC = () => {
 
   /** 「⋯」菜单：和编辑计划页保持同一套选项 */
   const moreItem = draftExercises.find((item) => item.key === moreKey) ?? null;
+  const moreIsCardio =
+    !!moreItem &&
+    exerciseMap.get(moreItem.exerciseId)?.muscle === 'cardio';
   const moreItems = moreItem
-    ? ['查看动作', '替换动作', '上移', '下移', '设置组间休息', '添加递减组', '删除动作']
+    ? [
+        '查看动作',
+        '替换动作',
+        '上移',
+        '下移',
+        '设置组间休息',
+        ...(moreIsCardio ? [] : ['添加递减组']),
+        '删除动作'
+      ]
     : [];
 
   const runItemMore = (action: string) => {
@@ -369,9 +405,17 @@ const TemplateDetailPage: React.FC = () => {
       return;
     }
 
-    // 每个训练日一个计划，最后一天休息：三分化就是 3 练 1 休
-    const cycleDays = dayTemplates.length + 1;
-    dayTemplates.forEach((tpl, offset) => {
+    // 每个训练日一个计划；restAfter 会在中间插入休息位，最后再统一留一天休息
+    let cursor = 0;
+    const scheduled = dayTemplates.map((tpl) => {
+      const offset = cursor;
+      cursor += 1 + (tpl.restAfter ? 1 : 0);
+      return { tpl, offset };
+    });
+    // 最后一个训练日已经标了休息时，不再额外加一天，避免出现连续两天休息。
+    const lastDay = dayTemplates[dayTemplates.length - 1];
+    const cycleDays = cursor + (lastDay?.restAfter ? 0 : 1);
+    scheduled.forEach(({ tpl, offset }) => {
       const plan = templateToPlan(tpl);
       plan.startDate = importStart;
       plan.endDate = importEnd;
@@ -387,7 +431,10 @@ const TemplateDetailPage: React.FC = () => {
             id: uid('ps'),
             weight: set.weight,
             reps: set.reps
-          }))
+          })),
+          targetDurationMin: item.targetDurationMin,
+          targetIntensity: item.targetIntensity,
+          cardioTarget: item.cardioTarget
         }));
       }
       addPlan(plan);
@@ -419,12 +466,55 @@ const TemplateDetailPage: React.FC = () => {
     <View className={classnames(styles.page, themeClass)}>
       {/* 顶部  DAY 1 · WORKOUT（休息日显示 DAY 4 · REST） */}
       <Text className={styles.dayLabel}>
-        {restSelected ? `DAY ${dayTemplates.length + 1} · REST` : `DAY ${dayIndex} · WORKOUT`}
+        {restSelected
+          ? `DAY ${dayTemplates.length + 1} · REST`
+          : program
+            ? program.splitLabel
+            : `DAY ${dayIndex} · WORKOUT`}
       </Text>
 
       <View className={styles.nameRow}>
-        <Text className={styles.name}>{restSelected ? '休息日' : template.name}</Text>
+        <Text className={styles.name}>
+          {restSelected ? '休息日' : program?.name ?? template.name}
+        </Text>
       </View>
+      {program && !restSelected ? (
+        <Text className={styles.programDayName}>{template.name}</Text>
+      ) : null}
+
+      {program && !restSelected ? (
+        <View className={styles.programOverview}>
+          <View className={styles.programBadges}>
+            <Text className={styles.programBadgeMain}>{program.splitLabel}</Text>
+            <Text className={styles.programBadge}>{TEMPLATE_LEVEL_LABELS[program.level]}</Text>
+            <Text className={styles.programBadge}>{program.dayIds.length} 个训练日</Text>
+          </View>
+          <Text className={styles.programAudience}>{program.audience}</Text>
+          <Text className={styles.programSectionTitle}>怎么练</Text>
+          <View className={styles.programGuide}>
+            {program.guide.map((item, index) => (
+              <View key={item} className={styles.programGuideRow}>
+                <Text className={styles.programGuideIndex}>{index + 1}</Text>
+                <Text className={styles.programGuideText}>{item}</Text>
+              </View>
+            ))}
+          </View>
+          <Text className={styles.programSectionTitle}>练哪里</Text>
+          <View className={styles.programMuscles}>
+            {programMuscles.map((muscle, index) => (
+              <MuscleTag
+                key={muscle}
+                muscle={muscle}
+                solid={index === 0}
+                className={styles.programMuscleTag}
+              />
+            ))}
+          </View>
+          <Text className={styles.programSource}>
+            {program.source} · 本计划为公开训练框架整理，非官方授权课程
+          </Text>
+        </View>
+      ) : null}
 
       {/* 大图头图：休息日也保留框体，具体配图之后再定 */}
       {hero ? (
@@ -535,6 +625,8 @@ const TemplateDetailPage: React.FC = () => {
           const badges = exercise ? variantBadges(exercise.name, item.variants) : [];
           const sets = item.sets;
           const reps = sets.map((set) => set.reps).join('/');
+          const isCardio = exercise?.muscle === 'cardio';
+          const cardioLabel = getCardioIntensityLabel(item.targetIntensity) || '适中';
           return (
             <View
               key={key}
@@ -581,23 +673,41 @@ const TemplateDetailPage: React.FC = () => {
               {/* 展开后：和编辑计划页一样的组次框体，重量 / 次数直接改 */}
               {isOpen ? (
                 <View className={styles.setPanel} onClick={(event) => event.stopPropagation()}>
-                  <View className={styles.setHead}>
-                    <Text className={styles.headIndex}>组</Text>
-                    <Text className={styles.headWeight}>重量(kg)</Text>
-                    <Text className={styles.headTimes} />
-                    <Text className={styles.headReps}>次数</Text>
-                    <Text className={styles.headRemove} />
-                  </View>
+                  {isCardio ? (
+                    <View className={styles.cardioPanel}>
+                      <View>
+                        <Text className={styles.cardioPanelLabel}>目标时长</Text>
+                        <Text className={styles.cardioPanelValue}>
+                          {item.targetDurationMin ?? 20}
+                          <Text className={styles.cardioPanelUnit}> 分钟</Text>
+                        </Text>
+                      </View>
+                      <View>
+                        <Text className={styles.cardioPanelLabel}>建议强度</Text>
+                        <Text className={styles.cardioPanelValue}>{cardioLabel}</Text>
+                      </View>
+                    </View>
+                  ) : (
+                    <>
+                      <View className={styles.setHead}>
+                        <Text className={styles.headIndex}>组</Text>
+                        <Text className={styles.headWeight}>重量(kg)</Text>
+                        <Text className={styles.headTimes} />
+                        <Text className={styles.headReps}>次数</Text>
+                        <Text className={styles.headRemove} />
+                      </View>
 
-                  {sets.map((set, setIndex) => (
-                    <TemplateSetRow
-                      key={set.id}
-                      label={String(setIndex + 1)}
-                      set={set}
-                      onPatch={(patch) => patchSet(key, set.id, patch)}
-                      onRemove={() => removeSet(key, set.id)}
-                    />
-                  ))}
+                      {sets.map((set, setIndex) => (
+                        <TemplateSetRow
+                          key={set.id}
+                          label={String(setIndex + 1)}
+                          set={set}
+                          onPatch={(patch) => patchSet(key, set.id, patch)}
+                          onRemove={() => removeSet(key, set.id)}
+                        />
+                      ))}
+                    </>
+                  )}
 
                   <View className={styles.setRestRow}>
                     <Text className={styles.setRestLabel}>组间休息</Text>
@@ -608,7 +718,9 @@ const TemplateDetailPage: React.FC = () => {
 
               <View className={styles.exToggleRow}>
                 <Text className={styles.exCardSets}>
-                  {sets.length} 组 · {reps} 次 · 间歇 {item.restSeconds}s
+                  {isCardio
+                    ? `${item.targetDurationMin ?? 20} 分钟 · ${cardioLabel}`
+                    : `${sets.length} 组 · ${reps} 次 · 间歇 ${item.restSeconds}s`}
                 </Text>
                 <Text className={styles.exToggleText}>{isOpen ? '收起 ∧' : '展开 ∨'}</Text>
               </View>

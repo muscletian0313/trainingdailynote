@@ -20,6 +20,7 @@ const TTL = 24 * 60 * 60 * 1000;
 
 interface CloudTemplateRow {
   templateId?: string;
+  programId?: string;
   name?: string;
   tagline?: string;
   primaryMuscle?: MuscleGroup;
@@ -31,6 +32,7 @@ interface CloudTemplateRow {
   enabled?: boolean;
   exercises?: WorkoutTemplate['exercises'];
   notes?: string[];
+  restAfter?: boolean;
 }
 
 /** 云端记录 → 首页用的模版结构，字段不全的记录直接丢掉 */
@@ -39,6 +41,7 @@ function fromCloudRow(row: CloudTemplateRow): WorkoutTemplate | null {
   if (!Array.isArray(row.exercises) || !row.exercises.length) return null;
   return {
     id: row.templateId,
+    programId: row.programId,
     name: row.name,
     tagline: row.tagline ?? '',
     primaryMuscle: row.primaryMuscle,
@@ -47,7 +50,8 @@ function fromCloudRow(row: CloudTemplateRow): WorkoutTemplate | null {
     durationMin: row.durationMin ?? 60,
     split: row.split,
     exercises: row.exercises,
-    notes: row.notes
+    notes: row.notes,
+    restAfter: row.restAfter
   };
 }
 
