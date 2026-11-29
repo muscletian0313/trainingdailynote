@@ -712,9 +712,6 @@ const PlanDetailPage: React.FC = () => {
         <>
           <View className={styles.sectionHeader}>
             <Text className={styles.sectionTitle}>本次训练</Text>
-            <Text className={styles.sectionExtra}>
-              {dayjs(planRecord.startedAt).format('M月D日 HH:mm')}
-            </Text>
           </View>
           <View className={styles.reportCard}>
             <View className={styles.reportScoreRow}>
@@ -730,7 +727,6 @@ const PlanDetailPage: React.FC = () => {
             {planComparison?.prev ? (
               <View className={styles.reportGrid}>
                 {[
-                  { label: '总重量', text: formatVolume(planComparison.weight.now) },
                   { label: '完成组', text: `${planComparison.sets.now}` },
                   { label: '时长', text: `${planComparison.minutes.now}分` },
                   { label: '评分', text: `${planComparison.score.now}` }
