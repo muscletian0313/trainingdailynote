@@ -4,6 +4,12 @@ import type {
   FoodCategory,
   MealKey,
   MuscleGroup,
+  ExerciseDiscomfort,
+  ExerciseMuscleFeel,
+  ExerciseNextAdjustment,
+  ExerciseStability,
+  SetEffort,
+  SetIssueTag,
   TrainingLevel
 } from '@/types';
 import { PRESET_EXERCISES } from '@/data/exercises';
@@ -339,6 +345,61 @@ export const FEEL_OPTIONS: FeelOption[] = [
   { value: 5, emoji: '🟢', label: '轻松', desc: '轻松，还有余力', color: '#4ade80' },
   { value: 3, emoji: '🟡', label: '适中', desc: '强度适中，刚刚好', color: '#facc15' },
   { value: 1, emoji: '🔴', label: '力竭', desc: '已经到极限，推不动了', color: '#f87171' }
+];
+
+export interface ReviewChoice<T extends string> {
+  value: T;
+  label: string;
+  color?: string;
+}
+
+/** 每组记录：主观余力 */
+export const SET_EFFORT_OPTIONS: ReviewChoice<SetEffort>[] = [
+  { value: 'easy', label: '还有余力', color: '#4ade80' },
+  { value: 'good', label: '刚刚好', color: '#facc15' },
+  { value: 'hard', label: '已力竭', color: '#f87171' }
+];
+
+/** 每组记录：快捷问题标签 */
+export const SET_ISSUE_OPTIONS: ReviewChoice<SetIssueTag>[] = [
+  { value: 'form', label: '动作不稳' },
+  { value: 'target', label: '目标感弱' },
+  { value: 'pain', label: '关节不适' },
+  { value: 'light', label: '重量偏轻' },
+  { value: 'fatigue', label: '提前力竭' }
+];
+
+/** 动作结束后的主观小结 */
+export const MUSCLE_FEEL_OPTIONS: ReviewChoice<ExerciseMuscleFeel>[] = [
+  { value: 'none', label: '没感觉' },
+  { value: 'normal', label: '一般' },
+  { value: 'good', label: '明显' },
+  { value: 'strong', label: '泵感强' }
+];
+
+export const STABILITY_OPTIONS: ReviewChoice<ExerciseStability>[] = [
+  { value: 'bad', label: '不稳定' },
+  { value: 'normal', label: '一般' },
+  { value: 'good', label: '稳定' }
+];
+
+export const DISCOMFORT_OPTIONS: ReviewChoice<ExerciseDiscomfort>[] = [
+  { value: 'none', label: '无不适' },
+  { value: 'mild', label: '轻微' },
+  { value: 'clear', label: '明显' }
+];
+
+export const NEXT_ADJUSTMENT_OPTIONS: ReviewChoice<ExerciseNextAdjustment>[] = [
+  { value: 'increase', label: '下次加重' },
+  { value: 'keep', label: '保持' },
+  { value: 'decrease', label: '下次减重' },
+  { value: 'replace', label: '考虑换动作' }
+];
+
+export const OVERALL_STATE_OPTIONS: ReviewChoice<'bad' | 'normal' | 'good'>[] = [
+  { value: 'bad', label: '状态差' },
+  { value: 'normal', label: '一般' },
+  { value: 'good', label: '状态好' }
 ];
 
 /** 首页激励文案：每天固定一条，隔天自动换 */

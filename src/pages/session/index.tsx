@@ -8,15 +8,18 @@ import {
   redirectTo,
   showActionSheet,
   showModal,
-  showPromptModal,
   showToast,
   switchTab,
   vibrate
 } from '@/utils/taro';
 import classnames from 'classnames';
 import {
+  DISCOMFORT_OPTIONS,
   FEEL_OPTIONS,
+  MUSCLE_FEEL_OPTIONS,
+  NEXT_ADJUSTMENT_OPTIONS,
   REST_OPTIONS,
+  STABILITY_OPTIONS,
   cardioFieldsOf,
   equipmentNamePlaceholder,
   getFeelOption,
@@ -49,7 +52,6 @@ import {
   sessionCardioMin,
   sessionDoneSets,
   sessionDurationSec,
-  sessionRating,
   supersetLetters,
   sessionTotalSets,
   sessionTotalWeight,
@@ -80,10 +82,44 @@ interface ApplyTip {
   targetIds: string[];
 }
 
+interface ChoiceOption {
+  value: string;
+  label: string;
+  color?: string;
+}
+
+interface ChoiceRowProps<T extends string> {
+  label: string;
+  value?: T;
+  options: ChoiceOption[];
+  onChange: (value: T) => void;
+}
+
+function ChoiceRow<T extends string>({ label, value, options, onChange }: ChoiceRowProps<T>) {
+  return (
+    <View className={styles.choiceBlock}>
+      <Text className={styles.choiceLabel}>{label}</Text>
+      <View className={styles.choiceRow}>
+        {options.map((option) => {
+          const active = option.value === value;
+          return (
+            <Text
+              key={option.value}
+              className={classnames(styles.choiceChip, active && styles.choiceChipOn)}
+              onClick={() => onChange(option.value as T)}
+            >
+              {option.label}
+            </Text>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 const SessionPage: React.FC = () => {
   const themeClass = usePageTheme();
   const active = useSessionStore((state) => state.active);
-  const sessions = useSessionStore((state) => state.sessions);
   const startSession = useSessionStore((state) => state.startSession);
   const finishActive = useSessionStore((state) => state.finishActive);
   const attachPlanToSession = useSessionStore((state) => state.attachPlanToSession);
@@ -890,18 +926,6 @@ const SessionPage: React.FC = () => {
   /** 选完某个动作的感受：自动推进到下一个动作 */
   const handleFeel = (key: string, value: number) => {
     patchExerciseInActive(key, { feel: value });
-    setFocusKey(null);
-    // 选完状态再问一句有没有特殊备注：有就写，没有点「没有」直接跳过
-    // 「我的 - 训练动作特殊备注」开关关闭时不弹
-    if (process.env.TARO_ENV !== 'weapp' || !profile.feelNotePromptEnabled) return;
-    const current = active?.exercises.find((item) => item.key === key);
-    showPromptModal({
-      title: '有特殊备注吗？',
-      placeholder: '例如第三组第7个动作变形，肘没夹住',
-      value: current?.feelNote ?? ''
-    }).then((text) => {
-      if (text) patchExerciseInActive(key, { feelNote: text });
-    });
   };
 
   /** 有氧动作名（不是有氧动作就返回空串）：结束时用来判断要不要提醒补数据 */
@@ -919,9 +943,6 @@ const SessionPage: React.FC = () => {
         confirmText: '确定结束',
         success: (res) => {
           if (!res.confirm) return;
-          // 先按「难度 + 完成度 + 相对强度」算分，保存后到计划详情页展示系统评价
-          const rating = sessionRating(active, sessions);
-          if (rating) patchActiveMeta({ feelScore: rating.score, feelScoreMax: 100 });
           // 结束前先标记：finishActive 会同步把 active 清空，标记后渲染层不再回退到空态，避免闪屏
           finishingRef.current = true;
           const finished = finishActive();
@@ -1563,7 +1584,7 @@ const SessionPage: React.FC = () => {
               {finished ? (
                 <View className={styles.feelBox}>
                   <Text className={styles.feelTitle}>
-                    {exercise.feel ? '这次感觉怎么样？（可修改）' : '这个动作练完了，感觉如何？'}
+                    动作结算 · {exercise.feel ? '可继续补充或修改' : '留下本次感受'}
                   </Text>
                   <View className={styles.feelRow}>
                     {FEEL_OPTIONS.map((option) => {
@@ -1594,6 +1615,40 @@ const SessionPage: React.FC = () => {
                       );
                     })}
                   </View>
+
+                  <ChoiceRow
+                    label="目标刺激"
+                    value={exercise.muscleFeel}
+                    options={MUSCLE_FEEL_OPTIONS}
+                    onChange={(value) =>
+                      patchExerciseInActive(exercise.key, { muscleFeel: value })
+                    }
+                  />
+                  <ChoiceRow
+                    label="动作稳定性"
+                    value={exercise.stability}
+                    options={STABILITY_OPTIONS}
+                    onChange={(value) =>
+                      patchExerciseInActive(exercise.key, { stability: value })
+                    }
+                  />
+                  <ChoiceRow
+                    label="身体不适"
+                    value={exercise.discomfort}
+                    options={DISCOMFORT_OPTIONS}
+                    onChange={(value) =>
+                      patchExerciseInActive(exercise.key, { discomfort: value })
+                    }
+                  />
+                  <ChoiceRow
+                    label="下次调整"
+                    value={exercise.nextAdjustment}
+                    options={NEXT_ADJUSTMENT_OPTIONS}
+                    onChange={(value) =>
+                      patchExerciseInActive(exercise.key, { nextAdjustment: value })
+                    }
+                  />
+
                   {/* 选填备注：记下动作变形、哪里没夹住这类细节 */}
                   <Textarea
                     className={styles.feelNoteInput}
@@ -1606,17 +1661,17 @@ const SessionPage: React.FC = () => {
                       patchExerciseInActive(exercise.key, { feelNote: event.detail.value })
                     }
                   />
-                  {isCardio ? (
-                    <Text
-                      className={styles.feelSkip}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setFocusKey(null);
-                      }}
-                    >
-                      跳过
+                  <View
+                    className={styles.feelDone}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setFocusKey(null);
+                    }}
+                  >
+                    <Text className={styles.feelDoneText}>
+                      {isCardio ? '完成记录' : '完成动作记录'}
                     </Text>
-                  ) : null}
+                  </View>
                 </View>
               ) : null}
                 </>

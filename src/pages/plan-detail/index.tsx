@@ -23,6 +23,7 @@ import { decodePlan, encodePlan, shareExercisesOf, toLocalPlan } from '@/utils/p
 import MuscleTag from '@/components/MuscleTag';
 import EmptyState from '@/components/EmptyState';
 import SessionExerciseReview from '@/components/SessionExerciseReview';
+import TrainingReviewSummary from '@/components/TrainingReviewSummary';
 import {
   displayPlanName,
   exerciseReports,
@@ -41,6 +42,7 @@ import {
   supersetLetters
 } from '@/utils/workout';
 import { muscleImageOf } from '@/utils/muscleImage';
+import { buildSessionReview } from '@/utils/sessionReview';
 import type { PlanExercise, SessionExercise } from '@/types';
 import { usePageTheme } from '@/hooks/usePageTheme';
 import homeStyles from '../home/index.module.scss';
@@ -271,7 +273,7 @@ const PlanDetailPage: React.FC = () => {
   /** 该计划是不是当前正在进行的那场训练 */
   const planRunning = active?.planId === plan.id;
 
-  /** 该计划最新的那条训练记录：用于展示训练心得评分 */
+  /** 该计划最新的那条训练记录 */
   const planRecord = sessions.find((item) => item.planId === plan.id);
   /** 动作安排始终展示当前保存的计划模板，训练记录只在复盘里展示 */
   const listExercises = plan.exercises;
@@ -301,8 +303,12 @@ const PlanDetailPage: React.FC = () => {
   /** 已经保存过的自我评价 */
   const savedNote = planRecord?.selfNote;
 
-  /** 和上一次同类训练的对比（容量 / 组数 / 时长 / 评分） */
+  /** 和上一次同类训练的对比（总组数 / 时长） */
   const planComparison = planRecord ? sessionComparison(planRecord, sessions) : null;
+  const sessionReview = useMemo(
+    () => (planRecord ? buildSessionReview(planRecord, sessions) : null),
+    [planRecord, sessions]
+  );
   /** 动作复盘里要挂的 PR 徽标 */
   const prBadges: Record<string, string> = {};
   if (planRecord) {
@@ -691,6 +697,7 @@ const PlanDetailPage: React.FC = () => {
           <View className={styles.sectionHeader}>
             <Text className={styles.sectionTitle}>本次训练</Text>
           </View>
+          {sessionReview ? <TrainingReviewSummary review={sessionReview} /> : null}
           <View className={styles.reportCard}>
             {planComparison?.prev ? (
               <View className={styles.reportGrid}>
@@ -716,7 +723,11 @@ const PlanDetailPage: React.FC = () => {
             ) : null}
           </View>
           <View className={styles.reviewSection}>
-            <SessionExerciseReview session={planRecord} badges={prBadges} />
+            <SessionExerciseReview
+              session={planRecord}
+              badges={prBadges}
+              insights={sessionReview?.exercises}
+            />
           </View>
         </>
       ) : null}

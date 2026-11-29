@@ -1278,6 +1278,40 @@
   margin-top: $spacing-sm;
 }
 
+.choiceBlock {
+  margin-top: $spacing-sm;
+}
+
+.choiceLabel {
+  display: block;
+  margin-bottom: 8rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.choiceRow {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.choiceChip {
+  margin-right: 8rpx;
+  margin-bottom: 8rpx;
+  padding: 6rpx 16rpx;
+  border: 2rpx solid $color-border;
+  border-radius: $radius-sm;
+  background: $color-bg-input;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.choiceChipOn {
+  border-color: $color-primary;
+  background: $color-primary-soft;
+  font-weight: 700;
+  color: $color-primary;
+}
+
 /* 有氧可以不打分，直接跳过 */
 .feelSkip {
   display: block;
@@ -1285,6 +1319,20 @@
   font-size: $font-size-xs;
   color: $color-text-tertiary;
   text-align: right;
+}
+
+.feelDone {
+  height: 64rpx;
+  margin-top: $spacing-sm;
+  border-radius: $radius-sm;
+  background: $color-primary;
+  @include flex-center;
+}
+
+.feelDoneText {
+  font-size: $font-size-sm;
+  font-weight: 800;
+  color: $color-text-inverse;
 }
 
 /* 选填备注：记动作变形 / 哪里没夹住这类细节 */

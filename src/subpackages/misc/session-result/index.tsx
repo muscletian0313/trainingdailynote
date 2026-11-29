@@ -6,16 +6,18 @@ import classnames from 'classnames';
 import { showToast, switchTab } from '@/utils/taro';
 import { useSessionStore } from '@/store/useSessionStore';
 import { useProfileStore } from '@/store/useProfileStore';
+import { getExerciseById } from '@/store/useExerciseStore';
+import { OVERALL_STATE_OPTIONS } from '@/constants';
 import SessionExerciseReview from '@/components/SessionExerciseReview';
+import TrainingReviewSummary from '@/components/TrainingReviewSummary';
 import EmptyState from '@/components/EmptyState';
 import {
   sessionDisplayCalories,
   exerciseReports,
-  feelMessage,
-  feelScoreOutOf100,
   formatVolume,
   sessionComparison
 } from '@/utils/workout';
+import { buildSessionReview } from '@/utils/sessionReview';
 import type { CompareMetric } from '@/utils/workout';
 import { usePageTheme } from '@/hooks/usePageTheme';
 import styles from './index.module.scss';
@@ -47,6 +49,7 @@ const SessionResultPage: React.FC = () => {
   const sessions = useSessionStore((state) => state.sessions);
   const setSessionNote = useSessionStore((state) => state.setSessionNote);
   const updateSessionMeta = useSessionStore((state) => state.updateSessionMeta);
+  const updateSessionReview = useSessionStore((state) => state.updateSessionReview);
   const profile = useProfileStore((state) => state.profile);
 
   const session = sessions.find((item) => item.id === sessionId);
@@ -66,6 +69,10 @@ const SessionResultPage: React.FC = () => {
   /** 训练复盘：逐动作复盘（同动作同变式才对比） */
   const reports = useMemo(
     () => (session ? exerciseReports(session, sessions) : []),
+    [session, sessions]
+  );
+  const review = useMemo(
+    () => (session ? buildSessionReview(session, sessions) : null),
     [session, sessions]
   );
 
@@ -120,8 +127,6 @@ const SessionResultPage: React.FC = () => {
     showToast({ title: value > 0 ? '已记录实际消耗' : '已清除，恢复预估', icon: 'none' });
   };
 
-  /** 要展示的系统评价分数 */
-  const displayScore = feelScoreOutOf100(session);
   /** 已经保存过的自我评价 */
   const savedNote = session.selfNote;
 
@@ -133,31 +138,15 @@ const SessionResultPage: React.FC = () => {
 
   return (
     <View className={classnames(styles.page, themeClass)}>
-      {/* 总分 + 一句话评价 */}
+      {/* 训练标题 + 基础信息 */}
       <View className={styles.reportTop}>
-        <View
-          className={styles.scoreRing}
-          style={{
-            background: `conic-gradient(#ff8f5c 0%, #ff6b2c ${displayScore ?? 0}%, var(--fl-border) ${
-              displayScore ?? 0
-            }% 100%)`
-          }}
-        >
-          <View className={styles.scoreRingInner}>
-            <Text className={styles.scoreRingNum}>
-              {displayScore !== null ? displayScore : '—'}
-            </Text>
-            <Text className={styles.scoreRingUnit}>/100</Text>
-          </View>
-        </View>
         <View className={styles.reportTopMain}>
-          <Text className={styles.reportMsg}>
-            {displayScore !== null
-              ? feelMessage(displayScore)
-              : '训练完成，干得漂亮！保持这个节奏，继续加油 💪'}
-          </Text>
+          <Text className={styles.reportKicker}>训练复盘</Text>
+          <Text className={styles.reportMsg}>{session.name}</Text>
           <View className={styles.reportTags}>
-            <Text className={styles.reportTag}>{session.name}</Text>
+            <Text className={styles.reportTag}>
+              {dayjs(session.startedAt).format('M月D日')}
+            </Text>
             {comparison ? (
               <Text className={styles.reportTag}>{comparison.minutes.now} 分钟</Text>
             ) : null}
@@ -166,7 +155,13 @@ const SessionResultPage: React.FC = () => {
         </View>
       </View>
 
-      {/* 较上次：容量 / 组数 / 时长 / 评分 */}
+      {review ? (
+        <View className={styles.summaryWrap}>
+          <TrainingReviewSummary review={review} />
+        </View>
+      ) : null}
+
+      {/* 较上次：总重量 / 完成组 / 时长 */}
       {comparison ? (
         <View className={styles.compareCard}>
           <View className={styles.compareHead}>
@@ -184,8 +179,7 @@ const SessionResultPage: React.FC = () => {
               {[
                 { label: '总重量', text: formatVolume(comparison.weight.now), delta: compareDelta(comparison.weight, '', true) },
                 { label: '完成组', text: `${comparison.sets.now}`, delta: compareDelta(comparison.sets, '组') },
-                { label: '时长', text: `${comparison.minutes.now}分`, delta: compareDelta(comparison.minutes, '分') },
-                { label: '评分', text: `${comparison.score.now}`, delta: compareDelta(comparison.score, '分') }
+                { label: '时长', text: `${comparison.minutes.now}分`, delta: compareDelta(comparison.minutes, '分') }
               ].map((cell) => (
                 <View key={cell.label} className={styles.compareCell}>
                   <Text className={styles.compareLabel}>{cell.label}</Text>
@@ -208,11 +202,86 @@ const SessionResultPage: React.FC = () => {
 
       {/* 动作复盘：按计划详情的排布，逐组展示这次实际练的重量 / 次数 / 状态 */}
       {session.exercises.length ? (
-        <View className={styles.reviewCard}>
-          <Text className={styles.reviewTitle}>动作复盘</Text>
-          <SessionExerciseReview session={session} badges={prBadges} />
+        <View className={styles.reviewSection}>
+          <Text className={styles.reviewTitle}>动作分析</Text>
+          <SessionExerciseReview
+            session={session}
+            badges={prBadges}
+            insights={review?.exercises}
+          />
         </View>
       ) : null}
+
+      <View className={styles.reflectionCard}>
+        <Text className={styles.reflectionTitle}>我的本次感受</Text>
+        <Text className={styles.reflectionHint}>点选即可保存，帮助下次更准确地对比</Text>
+
+        <View className={styles.reflectionBlock}>
+          <Text className={styles.reflectionLabel}>整体状态</Text>
+          <View className={styles.reflectionChips}>
+            {OVERALL_STATE_OPTIONS.map((option) => (
+              <Text
+                key={option.value}
+                className={classnames(
+                  styles.reflectionChip,
+                  session.overallState === option.value && styles.reflectionChipOn
+                )}
+                onClick={() =>
+                  updateSessionReview(session.id, { overallState: option.value })
+                }
+              >
+                {option.label}
+              </Text>
+            ))}
+          </View>
+        </View>
+
+        <View className={styles.reflectionBlock}>
+          <Text className={styles.reflectionLabel}>最有感觉的动作</Text>
+          <View className={styles.reflectionChips}>
+            {session.exercises.map((exercise) => (
+              <Text
+                key={`best-${exercise.key}`}
+                className={classnames(
+                  styles.reflectionChip,
+                  session.bestExerciseKey === exercise.key && styles.reflectionChipOn
+                )}
+                onClick={() =>
+                  updateSessionReview(session.id, {
+                    bestExerciseKey:
+                      session.bestExerciseKey === exercise.key ? undefined : exercise.key
+                  })
+                }
+              >
+                {getExerciseById(exercise.exerciseId)?.name ?? '已下架'}
+              </Text>
+            ))}
+          </View>
+        </View>
+
+        <View className={styles.reflectionBlock}>
+          <Text className={styles.reflectionLabel}>最需要调整的动作</Text>
+          <View className={styles.reflectionChips}>
+            {session.exercises.map((exercise) => (
+              <Text
+                key={`focus-${exercise.key}`}
+                className={classnames(
+                  styles.reflectionChip,
+                  session.focusExerciseKey === exercise.key && styles.reflectionChipOn
+                )}
+                onClick={() =>
+                  updateSessionReview(session.id, {
+                    focusExerciseKey:
+                      session.focusExerciseKey === exercise.key ? undefined : exercise.key
+                  })
+                }
+              >
+                {getExerciseById(exercise.exerciseId)?.name ?? '已下架'}
+              </Text>
+            ))}
+          </View>
+        </View>
+      </View>
 
       {/* 消耗热量：默认给估算值，点框体或「可修改」直接输入，输入即保存 */}
       <View className={styles.burnCard}>

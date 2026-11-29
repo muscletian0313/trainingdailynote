@@ -1,13 +1,20 @@
 import React from 'react';
 import { View, Text } from '@tarojs/components';
 import classnames from 'classnames';
-import { getFeelOption } from '@/constants';
+import {
+  DISCOMFORT_OPTIONS,
+  MUSCLE_FEEL_OPTIONS,
+  NEXT_ADJUSTMENT_OPTIONS,
+  STABILITY_OPTIONS,
+  getFeelOption
+} from '@/constants';
 import { exerciseMuscleTag, getExerciseById } from '@/store/useExerciseStore';
 import MuscleTag from '@/components/MuscleTag';
 import { useProfileStore } from '@/store/useProfileStore';
 import { variantBadges } from '@/data/exerciseVariants';
 import { formatSetWeight, withAlpha } from '@/utils/format';
 import { isTimedExercise, setLabels } from '@/utils/workout';
+import type { ExerciseReviewInsight } from '@/utils/sessionReview';
 import type { Session } from '@/types';
 import styles from './index.module.scss';
 
@@ -15,13 +22,19 @@ interface SessionExerciseReviewProps {
   session: Session;
   /** 动作右上角的额外徽标（如 PR +5kg），按 exercise.key 取 */
   badges?: Record<string, string>;
+  /** 本次训练的动作级分析 */
+  insights?: Record<string, ExerciseReviewInsight>;
 }
 
 /**
  * 动作复盘：按计划详情的排布，把这次实际练的每一组原样列出来
  *（重量 × 次数 + 完成状态 + 动作状态），避免汇总成一行造成误读。
  */
-const SessionExerciseReview: React.FC<SessionExerciseReviewProps> = ({ session, badges }) => {
+const SessionExerciseReview: React.FC<SessionExerciseReviewProps> = ({
+  session,
+  badges,
+  insights
+}) => {
   const noteEnabled = useProfileStore((state) => state.profile.noteEnabled);
 
   return (
@@ -37,6 +50,29 @@ const SessionExerciseReview: React.FC<SessionExerciseReviewProps> = ({ session, 
         const variantTags = variantBadges(info ? info.name : '', item.variants);
         const cardioSet = item.sets[0];
         const doneCount = item.sets.filter((set) => set.done).length;
+        const itemInsight = insights?.[item.key];
+        const subjectiveParts = [
+          item.muscleFeel
+            ? `目标刺激 ${
+                MUSCLE_FEEL_OPTIONS.find((option) => option.value === item.muscleFeel)?.label
+              }`
+            : '',
+          item.stability
+            ? `稳定性 ${
+                STABILITY_OPTIONS.find((option) => option.value === item.stability)?.label
+              }`
+            : '',
+          item.discomfort
+            ? `不适 ${
+                DISCOMFORT_OPTIONS.find((option) => option.value === item.discomfort)?.label
+              }`
+            : '',
+          item.nextAdjustment
+            ? NEXT_ADJUSTMENT_OPTIONS.find(
+                (option) => option.value === item.nextAdjustment
+              )?.label
+            : ''
+        ].filter((value): value is string => Boolean(value));
 
         return (
           <View key={item.key} className={styles.item}>
@@ -64,7 +100,7 @@ const SessionExerciseReview: React.FC<SessionExerciseReviewProps> = ({ session, 
                   完成 {doneCount}/{item.sets.length} 组
                 </Text>
               </View>
-              {info || feel ? (
+              {info || feel || itemInsight ? (
                 <View className={styles.side}>
                   {info ? (
                     <MuscleTag
@@ -86,6 +122,18 @@ const SessionExerciseReview: React.FC<SessionExerciseReviewProps> = ({ session, 
                       </Text>
                     </View>
                   ) : null}
+                  {itemInsight ? (
+                    <Text
+                      className={classnames(
+                        styles.status,
+                        itemInsight.status === 'improving' && styles.statusGood,
+                        itemInsight.status === 'drop' && styles.statusWarn,
+                        itemInsight.status === 'attention' && styles.statusBad
+                      )}
+                    >
+                      {itemInsight.statusLabel}
+                    </Text>
+                  ) : null}
                 </View>
               ) : null}
             </View>
@@ -101,6 +149,21 @@ const SessionExerciseReview: React.FC<SessionExerciseReviewProps> = ({ session, 
                   {cardioSet?.distanceKm ? (
                     <Text className={styles.cardioExtra}>
                       {Math.round(cardioSet.distanceKm * 100) / 100} km
+                    </Text>
+                  ) : null}
+                  {cardioSet && itemInsight?.setSignals[cardioSet.id] ? (
+                    <Text
+                      className={classnames(
+                        styles.setSignal,
+                        itemInsight.setSignals[cardioSet.id].tone === 'good' &&
+                          styles.setSignalGood,
+                        itemInsight.setSignals[cardioSet.id].tone === 'warn' &&
+                          styles.setSignalWarn,
+                        itemInsight.setSignals[cardioSet.id].tone === 'bad' &&
+                          styles.setSignalBad
+                      )}
+                    >
+                      {itemInsight.setSignals[cardioSet.id].label}
                     </Text>
                   ) : null}
                 </View>
@@ -129,12 +192,44 @@ const SessionExerciseReview: React.FC<SessionExerciseReviewProps> = ({ session, 
                       {timed ? <Text className={styles.setUnit}>秒</Text> : null}
                     </View>
                     {set.done ? null : <Text className={styles.skipTag}>未做</Text>}
+                    {itemInsight?.setSignals[set.id] ? (
+                      <Text
+                        className={classnames(
+                          styles.setSignal,
+                          itemInsight.setSignals[set.id].tone === 'good' &&
+                            styles.setSignalGood,
+                          itemInsight.setSignals[set.id].tone === 'warn' &&
+                            styles.setSignalWarn,
+                          itemInsight.setSignals[set.id].tone === 'bad' &&
+                            styles.setSignalBad
+                        )}
+                      >
+                        {itemInsight.setSignals[set.id].label}
+                      </Text>
+                    ) : null}
                   </View>
                 ))
               ) : (
                 <Text className={styles.setEmpty}>没有记录</Text>
               )}
             </View>
+
+            {itemInsight ? (
+              <View className={styles.insightBox}>
+                <Text className={styles.insightTitle}>本次分析</Text>
+                <Text className={styles.insightText}>{itemInsight.summary}</Text>
+                <Text className={styles.insightAction}>
+                  下次建议：{itemInsight.suggestion}
+                </Text>
+              </View>
+            ) : null}
+
+            {subjectiveParts.length ? (
+              <View className={styles.userSummary}>
+                <Text className={styles.userSummaryTitle}>我的感受</Text>
+                <Text className={styles.userSummaryText}>{subjectiveParts.join(' · ')}</Text>
+              </View>
+            ) : null}
 
             {item.feelNote ? (
               <View className={styles.noteCard}>

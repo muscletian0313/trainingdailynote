@@ -423,8 +423,8 @@ const MinePage: React.FC = () => {
         </View>
         <View className={styles.row}>
           <View>
-            <Text className={styles.rowLabel}>训练动作特殊备注</Text>
-            <Text className={styles.rowSub}>选完动作感受后弹窗询问是否补充备注</Text>
+            <Text className={styles.rowLabel}>组后感受记录</Text>
+            <Text className={styles.rowSub}>完成一组后显示余力、问题和备注入口</Text>
           </View>
           <View className={styles.rowValue}>
             <Switch

@@ -136,6 +136,32 @@
   font-weight: 700;
 }
 
+.status {
+  margin-top: 8rpx;
+  padding: 2rpx 10rpx;
+  border-radius: $radius-sm;
+  background: $color-surface-soft;
+  font-size: 19rpx;
+  font-weight: 700;
+  color: $color-text-secondary;
+  white-space: nowrap;
+}
+
+.statusGood {
+  background: rgba(74, 222, 128, 0.12);
+  color: $color-success;
+}
+
+.statusWarn {
+  background: rgba(251, 191, 36, 0.12);
+  color: $color-warning;
+}
+
+.statusBad {
+  background: rgba(248, 113, 113, 0.12);
+  color: $color-error;
+}
+
 .setList {
   margin-top: $spacing-sm;
 }
@@ -231,6 +257,32 @@
   color: $color-text-tertiary;
 }
 
+.setSignal {
+  flex-shrink: 0;
+  margin-left: 8rpx;
+  padding: 0 8rpx;
+  border-radius: $radius-sm;
+  background: $color-surface-soft;
+  font-size: 18rpx;
+  line-height: 30rpx;
+  color: $color-text-secondary;
+}
+
+.setSignalGood {
+  background: rgba(74, 222, 128, 0.1);
+  color: $color-success;
+}
+
+.setSignalWarn {
+  background: rgba(251, 191, 36, 0.1);
+  color: $color-warning;
+}
+
+.setSignalBad {
+  background: rgba(248, 113, 113, 0.1);
+  color: $color-error;
+}
+
 .cardioExtra {
   flex-shrink: 0;
   margin-left: $spacing-sm;
@@ -241,6 +293,63 @@
 .setEmpty {
   font-size: $font-size-xs;
   color: $color-text-tertiary;
+}
+
+.insightBox {
+  margin-top: $spacing-sm;
+  margin-left: calc(52rpx + #{$spacing-md});
+  padding: $spacing-sm $spacing-md;
+  border-left: 4rpx solid rgba(255, 107, 44, 0.7);
+  border-radius: 0 $radius-sm $radius-sm 0;
+  background: rgba(255, 107, 44, 0.06);
+}
+
+.insightTitle {
+  display: block;
+  font-size: 20rpx;
+  font-weight: 800;
+  letter-spacing: 1rpx;
+  color: $color-primary;
+}
+
+.insightText {
+  display: block;
+  margin-top: 6rpx;
+  font-size: $font-size-xs;
+  line-height: 1.6;
+  color: $color-text-secondary;
+}
+
+.insightAction {
+  display: block;
+  margin-top: 6rpx;
+  font-size: $font-size-xs;
+  font-weight: 700;
+  line-height: 1.5;
+  color: $color-warning;
+}
+
+.userSummary {
+  margin-top: $spacing-sm;
+  margin-left: calc(52rpx + #{$spacing-md});
+  padding: $spacing-sm $spacing-md;
+  border-radius: $radius-sm;
+  background: $color-surface-weak;
+}
+
+.userSummaryTitle {
+  display: block;
+  font-size: 20rpx;
+  font-weight: 800;
+  color: $color-text-secondary;
+}
+
+.userSummaryText {
+  display: block;
+  margin-top: 6rpx;
+  font-size: $font-size-xs;
+  line-height: 1.6;
+  color: $color-text-primary;
 }
 
 /* 动作备注：独立信息卡与组次区分，缩进到动作名左边缘 */

@@ -1,0 +1,65 @@
+@use '@/styles/variables.scss' as *;
+
+.card {
+  padding: $spacing-lg;
+  border: $border-hard solid $color-border;
+  border-radius: $radius-lg;
+  background: $color-bg-card;
+  box-shadow: $shadow-card;
+}
+
+.eyebrow {
+  display: block;
+  font-size: $font-size-xs;
+  font-weight: 700;
+  letter-spacing: 2rpx;
+  color: $color-primary;
+}
+
+.headline {
+  display: block;
+  margin-top: 8rpx;
+  font-size: $font-size-lg;
+  font-weight: 900;
+  line-height: 1.45;
+  color: $color-text-primary;
+}
+
+.grid {
+  display: flex;
+  margin-top: $spacing-md;
+}
+
+.panelGood,
+.panelWarn {
+  flex: 1;
+  min-width: 0;
+  padding: $spacing-sm $spacing-md;
+  border-radius: $radius-md;
+}
+
+.panelGood {
+  margin-right: $spacing-sm;
+  background: rgba(74, 222, 128, 0.08);
+  border: 2rpx solid rgba(74, 222, 128, 0.22);
+}
+
+.panelWarn {
+  background: rgba(251, 191, 36, 0.08);
+  border: 2rpx solid rgba(251, 191, 36, 0.22);
+}
+
+.panelTitle {
+  display: block;
+  margin-bottom: 6rpx;
+  font-size: $font-size-xs;
+  font-weight: 800;
+  color: $color-text-primary;
+}
+
+.item {
+  display: block;
+  font-size: 20rpx;
+  line-height: 1.55;
+  color: $color-text-secondary;
+}

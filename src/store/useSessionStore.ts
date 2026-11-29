@@ -102,6 +102,11 @@ interface SessionState {
   updateSessionMeta: (id: string, patch: { calories?: number; avgHeartRate?: number }) => void;
   /** 保存训练结束后的自我评价 */
   setSessionNote: (id: string, note: string) => void;
+  /** 保存训练后的整体状态、最有感觉动作和重点调整动作 */
+  updateSessionReview: (
+    id: string,
+    patch: Partial<Pick<Session, 'overallState' | 'bestExerciseKey' | 'focusExerciseKey'>>
+  ) => void;
   /** 自由训练练完后补上关联的计划 id，让它也能在计划详情里回看 */
   attachPlanToSession: (sessionId: string, planId: string) => void;
   /** 删除历史记录 */
@@ -569,7 +574,9 @@ export const useSessionStore = create<SessionState>((set, get) => {
       patchActiveExercise(key, (exercise) => ({
         ...exercise,
         sets: exercise.sets.map((item) =>
-          item.id === setId ? { ...item, done: !item.done } : item
+          item.id === setId
+            ? { ...item, done: !item.done, doneAt: !item.done ? Date.now() : undefined }
+            : item
         )
       }));
     },
@@ -585,6 +592,12 @@ export const useSessionStore = create<SessionState>((set, get) => {
         get().sessions.map((item) =>
           item.id === id ? { ...item, selfNote: note.trim() || undefined } : item
         )
+      );
+    },
+
+    updateSessionReview: (id, patch) => {
+      persistSessions(
+        get().sessions.map((item) => (item.id === id ? { ...item, ...patch } : item))
       );
     },
 

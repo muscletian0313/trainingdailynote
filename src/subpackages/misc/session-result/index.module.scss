@@ -85,7 +85,15 @@
 .reportTopMain {
   flex: 1;
   min-width: 0;
-  margin-left: $spacing-md;
+}
+
+.reportKicker {
+  display: block;
+  margin-bottom: 8rpx;
+  font-size: $font-size-xs;
+  font-weight: 800;
+  letter-spacing: 2rpx;
+  color: $color-primary;
 }
 
 .reportMsg {
@@ -112,6 +120,10 @@
   border: 2rpx solid $color-border;
   font-size: $font-size-xs;
   color: $color-text-secondary;
+}
+
+.summaryWrap {
+  margin-top: $spacing-md;
 }
 
 /* 三块内容卡共用方案 A 的渐变卡面 */
@@ -197,12 +209,79 @@
 }
 
 /* 动作复盘 */
+.reviewSection {
+  margin-top: $spacing-lg;
+}
+
 .reviewTitle {
   display: block;
   margin-bottom: $spacing-xs;
   font-size: $font-size-sm;
   font-weight: 700;
   color: $color-text-primary;
+}
+
+.reflectionCard {
+  margin-top: $spacing-md;
+  padding: $spacing-md;
+  border-radius: $radius-md;
+  background: linear-gradient(160deg, #1d1d25 0%, #15151b 62%);
+  border: 2rpx solid rgba(255, 255, 255, 0.07);
+  box-shadow: 0 20rpx 52rpx rgba(0, 0, 0, 0.45), inset 0 2rpx 0 rgba(255, 255, 255, 0.06);
+}
+
+:global(.theme-light) .reflectionCard {
+  background: linear-gradient(160deg, #ffffff 0%, #fbfbfd 62%);
+  border-color: $color-border;
+  box-shadow: 0 12rpx 28rpx rgba(20, 20, 26, 0.06);
+}
+
+.reflectionTitle {
+  display: block;
+  font-size: $font-size-sm;
+  font-weight: 800;
+  color: $color-text-primary;
+}
+
+.reflectionHint {
+  display: block;
+  margin-top: 4rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.reflectionBlock {
+  margin-top: $spacing-md;
+}
+
+.reflectionLabel {
+  display: block;
+  margin-bottom: 8rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.reflectionChips {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.reflectionChip {
+  margin-right: 8rpx;
+  margin-bottom: 8rpx;
+  padding: 6rpx 14rpx;
+  border: 2rpx solid $color-border;
+  border-radius: $radius-sm;
+  background: $color-surface-weak;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.reflectionChipOn {
+  border-color: $color-primary;
+  background: $color-primary-soft;
+  font-weight: 700;
+  color: $color-primary;
 }
 
 /* 消耗热量：估算 → 可改 → 完成即保存 */

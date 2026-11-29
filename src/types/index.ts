@@ -41,6 +41,12 @@ export type CardioFieldKey =
   | 'jumps'
   | 'mode';
 
+/** 每组训练后的主观余力 */
+export type SetEffort = 'easy' | 'good' | 'hard';
+
+/** 每组可标记的问题 */
+export type SetIssueTag = 'form' | 'target' | 'pain' | 'light' | 'fatigue';
+
 /** 训练中的一组 */
 export interface WorkoutSet {
   id: string;
@@ -55,6 +61,14 @@ export interface WorkoutSet {
   reps: number;
   /** 是否已完成 */
   done: boolean;
+  /** 完成该组的时间 */
+  doneAt?: number;
+  /** 主观余力：还有余力 / 刚刚好 / 已力竭 */
+  effort?: SetEffort;
+  /** 本组出现的问题，可多选 */
+  issues?: SetIssueTag[];
+  /** 本组简短备注 */
+  note?: string;
   /** 有氧动作：时长（分钟），存在即代表这是一条有氧记录 */
   durationMin?: number;
   /** 有氧动作：距离（公里）；跑步机按速度自动算，跳绳这类不记距离的就是空 */
@@ -84,6 +98,15 @@ export interface WorkoutSet {
   /** 递减组：属于上一组，展示成「2-1 递减 / 2-2 递减」 */
   drop?: boolean;
 }
+
+/** 动作结束后的目标肌群刺激 */
+export type ExerciseMuscleFeel = 'none' | 'normal' | 'good' | 'strong';
+/** 动作结束后的稳定性判断 */
+export type ExerciseStability = 'bad' | 'normal' | 'good';
+/** 动作结束后的身体不适程度 */
+export type ExerciseDiscomfort = 'none' | 'mild' | 'clear';
+/** 基于动作表现选择的下次调整 */
+export type ExerciseNextAdjustment = 'increase' | 'keep' | 'decrease' | 'replace';
 
 /**
  * 动作变式选择：变式组 key → 选项 key。
@@ -115,6 +138,14 @@ export interface SessionExercise {
   feel?: number;
   /** 选完感受后的补充备注（选填）：例如「第三组第 7 个动作变形，肘没夹住」 */
   feelNote?: string;
+  /** 目标肌群刺激 */
+  muscleFeel?: ExerciseMuscleFeel;
+  /** 动作稳定性 */
+  stability?: ExerciseStability;
+  /** 身体不适 */
+  discomfort?: ExerciseDiscomfort;
+  /** 下次训练调整意向 */
+  nextAdjustment?: ExerciseNextAdjustment;
 }
 
 /** 一次训练会话 / 训练记录 */
@@ -140,6 +171,12 @@ export interface Session {
   feelScoreMax?: number;
   /** 自我评价（结束训练后可填，选填） */
   selfNote?: string;
+  /** 本次整体状态 */
+  overallState?: 'bad' | 'normal' | 'good';
+  /** 本次最有感觉的动作 key */
+  bestExerciseKey?: string;
+  /** 本次最需要调整的动作 key */
+  focusExerciseKey?: string;
 }
 
 /** 计划里的一组（支持每组不同重量/次数，例如递减组） */
@@ -221,7 +258,7 @@ export interface UserProfile {
   restVibrate: boolean;
   /** 是否在计划详情页展示「训练报告」区域 */
   noteEnabled: boolean;
-  /** 选完动作感受后，是否弹窗询问训练动作特殊备注 */
+  /** 完成一组后是否显示余力、问题和备注入口 */
   feelNotePromptEnabled: boolean;
   /** 新建计划选完主训部位后，是否展示「历史计划推荐」 */
   historyPlanPromptEnabled: boolean;
