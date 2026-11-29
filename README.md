@@ -34,7 +34,7 @@ node node_modules/typescript/bin/tsc --noEmit
 微信小程序构建成功后再上传体验版：
 
 ```powershell
-node scripts/upload.js 1.0.367 "本次改动说明"
+node scripts/upload.js 1.0.368 "本次改动说明"
 ```
 
 上传会生成真机预览二维码 `preview-qrcode.jpg`。

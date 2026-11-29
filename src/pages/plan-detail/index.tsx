@@ -26,8 +26,6 @@ import SessionExerciseReview from '@/components/SessionExerciseReview';
 import {
   displayPlanName,
   exerciseReports,
-  feelMessage,
-  feelScoreOutOf100,
   formatVolume,
   isCardioPlan,
   isTimedExercise,
@@ -275,11 +273,8 @@ const PlanDetailPage: React.FC = () => {
 
   /** 该计划最新的那条训练记录：用于展示训练心得评分 */
   const planRecord = sessions.find((item) => item.planId === plan.id);
-  /**
-   * 已完成：列表按这次实际练的动作展示。
-   * 训练时删掉的动作不会出现在记录里，就不会再显示（计划模板本身不变，复制计划仍是完整的）。
-   */
-  const listExercises = planRecord ? planRecord.exercises : plan.exercises;
+  /** 动作安排始终展示当前保存的计划模板，训练记录只在复盘里展示 */
+  const listExercises = plan.exercises;
   /** 超级组编号 → A/B/C… */
   const supersetMap = useMemo(
     () => supersetLetters(listExercises as { supersetId?: string }[]),
@@ -294,10 +289,6 @@ const PlanDetailPage: React.FC = () => {
       cardioTemplateMinutes.set(entry.exerciseId, entry.targetDurationMin);
     }
   });
-  const planFeelScore = planRecord ? feelScoreOutOf100(planRecord) : null;
-
-  /** 要展示的系统评价分数 */
-  const displayScore = planFeelScore;
   /** 训练复盘：有训练记录时在第二个 Tab 里展示 */
   const showReport = profile.noteEnabled && planRecord !== undefined;
   /** 当前 Tab：有报告时默认落在「训练复盘」，用户切过之后以用户为准 */
@@ -589,12 +580,6 @@ const PlanDetailPage: React.FC = () => {
                           ))}
                         </View>
                       ) : null}
-                      {planRecord && info?.muscle !== 'cardio' ? (
-                        <Text className={styles.itemMetaText}>
-                          已完成 {item.sets.filter((set) => set.done).length}/
-                          {item.sets.length} 组
-                        </Text>
-                      ) : null}
                       <Text className={styles.itemMetaText}>组间歇 {item.restSeconds}s</Text>
                     </View>
                   </View>
@@ -657,11 +642,7 @@ const PlanDetailPage: React.FC = () => {
                     item.sets.map((set, setIndex) => (
                       <View
                         key={set.id}
-                        className={classnames(
-                          styles.setRow,
-                          set.drop && styles.setRowDrop,
-                          planRecord && !set.done && styles.setRowSkipped
-                        )}
+                        className={classnames(styles.setRow, set.drop && styles.setRowDrop)}
                       >
                         <Text
                           className={classnames(
@@ -680,9 +661,6 @@ const PlanDetailPage: React.FC = () => {
                           <Text className={styles.setValue}>{set.reps || 0}</Text>
                           {timed ? <Text className={styles.setUnit}>秒</Text> : null}
                         </View>
-                        {planRecord && !set.done ? (
-                          <Text className={styles.skipTag}>未做</Text>
-                        ) : null}
                       </View>
                     ))
                   ) : (
@@ -714,22 +692,11 @@ const PlanDetailPage: React.FC = () => {
             <Text className={styles.sectionTitle}>本次训练</Text>
           </View>
           <View className={styles.reportCard}>
-            <View className={styles.reportScoreRow}>
-              <Text className={styles.reportScore}>{displayScore ?? '—'}</Text>
-              <Text className={styles.reportScoreUnit}>/ 100 分</Text>
-            </View>
-            <Text className={styles.reportMessage}>
-              {displayScore !== null
-                ? feelMessage(displayScore)
-                : '训练完成，干得漂亮！保持这个节奏，继续加油 💪'}
-            </Text>
-
             {planComparison?.prev ? (
               <View className={styles.reportGrid}>
                 {[
                   { label: '完成组', text: `${planComparison.sets.now}` },
-                  { label: '时长', text: `${planComparison.minutes.now}分` },
-                  { label: '评分', text: `${planComparison.score.now}` }
+                  { label: '时长', text: `${planComparison.minutes.now}分` }
                 ].map((cell) => (
                   <View key={cell.label} className={styles.reportCell}>
                     <Text className={styles.reportCellLabel}>{cell.label}</Text>
@@ -739,8 +706,6 @@ const PlanDetailPage: React.FC = () => {
               </View>
             ) : null}
 
-            <SessionExerciseReview session={planRecord} badges={prBadges} />
-
             {savedNote ? (
               <>
                 <Text className={classnames(styles.resultTitle, styles.selfTitle)}>
@@ -749,6 +714,9 @@ const PlanDetailPage: React.FC = () => {
                 <Text className={styles.noteSelfText}>{savedNote}</Text>
               </>
             ) : null}
+          </View>
+          <View className={styles.reviewSection}>
+            <SessionExerciseReview session={planRecord} badges={prBadges} />
           </View>
         </>
       ) : null}

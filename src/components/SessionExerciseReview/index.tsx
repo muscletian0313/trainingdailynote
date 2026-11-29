@@ -59,12 +59,10 @@ const SessionExerciseReview: React.FC<SessionExerciseReviewProps> = ({ session, 
                     {extra ? <Text className={styles.tagStrong}>{extra}</Text> : null}
                   </View>
                 ) : null}
-                {/* 已完成 x/x 组：放在变式标签下面 */}
-                {cardio ? null : (
-                  <Text className={styles.progress}>
-                    已完成 {doneCount}/{item.sets.length} 组
-                  </Text>
-                )}
+                {/* 完成度 x/x：所有动作统一展示 */}
+                <Text className={styles.progress}>
+                  完成 {doneCount}/{item.sets.length} 组
+                </Text>
               </View>
               {info || feel ? (
                 <View className={styles.side}>

@@ -602,6 +602,10 @@
   background: rgba(255, 107, 44, 0.06);
 }
 
+.reviewSection {
+  margin-top: $spacing-md;
+}
+
 .reportScoreRow {
   display: flex;
   align-items: baseline;
@@ -628,7 +632,7 @@
   color: $color-text-secondary;
 }
 
-/* 较上次：组数 / 时长 / 评分 */
+/* 较上次：完成组 / 时长 */
 .reportGrid {
   display: flex;
   margin-top: $spacing-md;
