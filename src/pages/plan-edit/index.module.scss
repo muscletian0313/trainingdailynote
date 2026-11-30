@@ -170,8 +170,7 @@
   margin-top: $spacing-md;
 }
 
-.summaryPrimary,
-.summarySecondary,
+.summaryMuscle,
 .summaryEmpty {
   margin: 0 8rpx 8rpx 0;
   padding: 6rpx 14rpx;
@@ -180,15 +179,9 @@
   font-weight: 700;
 }
 
-.summaryPrimary {
+.summaryMuscle {
   background: $color-primary;
   color: $color-text-inverse;
-}
-
-.summarySecondary {
-  border: 2rpx solid rgba(77, 141, 255, 0.5);
-  background: rgba(77, 141, 255, 0.12);
-  color: #6ea6ff;
 }
 
 .summaryEmpty {
@@ -271,112 +264,30 @@
   border-color: rgba(16, 16, 20, 0.12);
 }
 
-.secondaryBlock {
+.muscleTileCheck {
+  position: absolute;
+  top: 12rpx;
+  right: 12rpx;
+  z-index: 2;
+  width: 30rpx;
+  height: 30rpx;
+  border-radius: 50%;
+  background: rgba(16, 16, 20, 0.18);
+  font-size: 19rpx;
+  font-weight: 900;
+  line-height: 30rpx;
+  text-align: center;
+  color: $color-text-inverse;
+}
+
+.muscleSelectionHint {
   position: relative;
   z-index: 1;
-  margin-top: $spacing-md;
-  padding-top: $spacing-md;
-  border-top: 2rpx solid $color-divider;
-}
-
-.secondaryTitle {
   display: block;
-  font-size: $font-size-sm;
-  font-weight: 700;
-  color: $color-text-primary;
-}
-
-.secondaryGrid {
-  display: flex;
-  flex-wrap: wrap;
-  margin-top: $spacing-xs;
-}
-
-.muscleChip {
-  min-height: 56rpx;
-  margin: 0 $spacing-xs $spacing-xs 0;
-  padding: 0 18rpx;
-  border: 2rpx solid $color-border;
-  border-radius: $radius-sm;
-  background: $color-bg-card;
-  @include flex-center;
-
-  &:active {
-    opacity: 0.85;
-  }
-}
-
-.muscleChipActive {
-  border-color: #4d8dff;
-  background: rgba(77, 141, 255, 0.14);
-
-  .muscleChipText {
-    color: #6ea6ff;
-  }
-}
-
-.muscleChipText {
-  font-size: $font-size-xs;
-  color: $color-text-secondary;
-  line-height: 1;
-}
-
-/* 主训已经选过的部位：次训里灰掉且不可点，只作提示 */
-.muscleChipDisabled {
-  border-color: $color-divider;
-  background: transparent;
-  opacity: 0.4;
-
-  &:active {
-    opacity: 0.4;
-  }
-}
-
-.muscleChipDisabled .muscleChipText {
-  color: $color-text-disabled;
-}
-
-.muscleLegend {
-  display: flex;
-  align-items: center;
   margin-top: $spacing-sm;
-  font-size: 18rpx;
-}
-
-.legendPrimary {
-  margin-right: $spacing-md;
-  color: $color-primary;
-}
-
-.legendSecondary {
-  margin-right: $spacing-md;
-  color: #6ea6ff;
-}
-
-.legendHint {
-  margin-left: auto;
+  font-size: 19rpx;
+  line-height: 1.55;
   color: $color-text-tertiary;
-}
-
-/* 次训部位折叠头：没选时只占一行，不挤压下方空间 */
-.secondaryHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: $spacing-xs 0;
-
-  &:active {
-    opacity: 0.85;
-  }
-}
-
-.secondaryToggle {
-  flex-shrink: 0;
-  margin-left: $spacing-sm;
-  font-size: $font-size-sm;
-  font-weight: $font-weight-medium;
-  color: $color-primary;
-  line-height: 1;
 }
 
 .cardDivider {

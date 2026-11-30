@@ -104,35 +104,7 @@ const MuscleTile: React.FC<MuscleTileProps> = ({ muscle, active, onClick }) => (
     <Text className={styles.muscleTileCode}>{PLAN_MUSCLE_CODES[muscle]}</Text>
     <Text className={styles.muscleTileName}>{PLAN_MUSCLE_LABELS[muscle]}</Text>
     <View className={styles.muscleTileRing} />
-  </View>
-);
-
-interface MuscleChipProps {
-  muscle: MuscleGroup;
-  active: boolean;
-  /** 灰掉且不可点（主训已经选过的部位，次训里不能再选） */
-  disabled?: boolean;
-  onClick: () => void;
-}
-
-const MuscleChip: React.FC<MuscleChipProps> = ({
-  muscle,
-  active,
-  disabled = false,
-  onClick
-}) => (
-  <View
-    className={classnames(
-      styles.muscleChip,
-      active && styles.muscleChipActive,
-      disabled && styles.muscleChipDisabled
-    )}
-    onClick={disabled ? undefined : onClick}
-  >
-    <Text className={styles.muscleChipText}>
-      {PLAN_MUSCLE_LABELS[muscle]}
-      {active ? ' ✓' : ''}
-    </Text>
+    {active ? <Text className={styles.muscleTileCheck}>✓</Text> : null}
   </View>
 );
 
@@ -281,8 +253,17 @@ const PlanEditPage: React.FC = () => {
   const supersetMap = useMemo(() => supersetLetters(exercises), [exercises]);
   const [primaryMuscle, setPrimaryMuscle] = useState<MuscleGroup | null>(null);
   const [secondaryMuscles, setSecondaryMuscles] = useState<MuscleGroup[]>([]);
-  /** 次训部位默认收起，没选就直接不占空间 */
-  const [secondaryOpen, setSecondaryOpen] = useState(true);
+  /** 界面只暴露一套平等的训练部位；首项仍作为旧数据的 primaryMuscle 兼容字段 */
+  const selectedMuscles = useMemo(
+    () =>
+      Array.from(
+        new Set([
+          ...(primaryMuscle ? [primaryMuscle] : []),
+          ...secondaryMuscles
+        ])
+      ),
+    [primaryMuscle, secondaryMuscles]
+  );
   /** 上一次自动填进去的名称：名称还是它（或空）时，换主训部位可以整体替换 */
   const autoNameRef = useRef('');
   const [pickerVisible, setPickerVisible] = useState(false);
@@ -565,41 +546,46 @@ const PlanEditPage: React.FC = () => {
     return () => clearTimeout(timer);
   }, [focusKey]);
 
-  /** 切换次训部位（可多选） */
-  const toggleSecondary = (muscle: MuscleGroup) => {
-    setSecondaryMuscles((prev) =>
-      prev.includes(muscle) ? prev.filter((item) => item !== muscle) : [...prev, muscle]
-    );
-  };
-
-  /**
-   * 选主训部位：忘了写计划名称就顺手填上（名称被自己改过就不动）。
-   * 次训里同一个部位只是变灰不可点，不再自动移除，避免界面跳动。
-   */
-  const pickPrimary = (muscle: MuscleGroup) => {
-    setPrimaryMuscle(muscle);
-    setSecondaryMuscles((prev) => prev.filter((item) => item !== muscle));
+  /** 训练部位是多选；内部首项兼容旧的主训字段 */
+  const toggleMuscle = (muscle: MuscleGroup) => {
+    const selected = selectedMuscles.includes(muscle);
+    const next = selected
+      ? selectedMuscles.filter((item) => item !== muscle)
+      : [...selectedMuscles, muscle];
+    setPrimaryMuscle(next[0] ?? null);
+    setSecondaryMuscles(next.slice(1));
     setName((prev) => {
       const untouched = !prev.trim() || prev === autoNameRef.current;
       if (!untouched) return prev;
-      autoNameRef.current = MUSCLE_LABELS[muscle];
+      if (!next.length) {
+        autoNameRef.current = '';
+        return '';
+      }
+      autoNameRef.current = next.map((item) => PLAN_MUSCLE_LABELS[item]).join(' + ');
       return autoNameRef.current;
     });
   };
 
   /** 只有新建计划才推荐历史；编辑已有计划 / 复制计划都不打扰 */
-  const showHistory = !planId && !copyFromId && Boolean(primaryMuscle);
+  const showHistory = !planId && !copyFromId && selectedMuscles.length > 0;
 
   /** 历史计划推荐：最近 4 次练过该部位的训练（同一天只算一次） */
   const recentHistory = useMemo(() => {
-    if (!primaryMuscle) return [] as { key: string; plan: Plan; session: Session }[];
+    if (!selectedMuscles.length) {
+      return [] as { key: string; plan: Plan; session: Session }[];
+    }
+    const selected = new Set(selectedMuscles);
     const list: { key: string; plan: Plan; session: Session }[] = [];
     const seenDays = new Set<string>();
     for (const session of sessions) {
       if (!session.planId || session.status === 'active') continue;
       const plan = plans.find((item) => item.id === session.planId);
       if (!plan) continue;
-      if ((plan.primaryMuscle ?? planPrimaryMuscle(plan)) !== primaryMuscle) continue;
+      const planMuscles = [
+        plan.primaryMuscle ?? planPrimaryMuscle(plan),
+        ...(plan.secondaryMuscles ?? [])
+      ];
+      if (!planMuscles.some((muscle) => selected.has(muscle))) continue;
       const dayKey = dayjs(session.startedAt).format('YYYY-MM-DD');
       if (seenDays.has(dayKey)) continue;
       seenDays.add(dayKey);
@@ -607,7 +593,7 @@ const PlanEditPage: React.FC = () => {
       if (list.length === 4) break;
     }
     return list;
-  }, [sessions, plans, primaryMuscle]);
+  }, [sessions, plans, selectedMuscles]);
 
   /**
    * 历史计划卡：和首页「我的计划」同一个视觉体系，
@@ -651,11 +637,10 @@ const PlanEditPage: React.FC = () => {
             {plan.name || '未命名计划'}
           </Text>
           <View className={styles.historyTags}>
-            {muscles.map((muscle, index) => (
+            {muscles.map((muscle) => (
               <MuscleTag
                 key={muscle}
                 muscle={muscle}
-                solid={index === 0}
                 className={styles.historyTag}
               />
             ))}
@@ -1249,16 +1234,12 @@ const PlanEditPage: React.FC = () => {
       showToast({ title: '请输入计划名称', icon: 'none' });
       return;
     }
-    if (!primaryMuscle) {
-      showToast({ title: '请选择主训部位', icon: 'none' });
-      return;
-    }
     if (!exercises.length) {
       showToast({ title: '请至少添加一个动作', icon: 'none' });
       return;
     }
-    // 次训里若重复选了主训，保存时去掉
-    const secondary = secondaryMuscles.filter((muscle) => muscle !== primaryMuscle);
+    const savedPrimary = selectedMuscles[0];
+    const secondary = selectedMuscles.length ? selectedMuscles.slice(1) : undefined;
     if (planId) {
       const current = getPlanById(planId);
       if (!current) {
@@ -1273,7 +1254,7 @@ const PlanEditPage: React.FC = () => {
         exercises,
         createdAt: current.createdAt,
         updatedAt: Date.now(),
-        primaryMuscle,
+        primaryMuscle: savedPrimary,
         secondaryMuscles: secondary
       });
       console.info('[PlanEdit] 更新计划', planId);
@@ -1285,7 +1266,7 @@ const PlanEditPage: React.FC = () => {
         exercises,
         createdAt: Date.now(),
         updatedAt: Date.now(),
-        primaryMuscle,
+        primaryMuscle: savedPrimary,
         secondaryMuscles: secondary
       });
       console.info('[PlanEdit] 新建计划', trimmed);
@@ -1390,27 +1371,26 @@ const PlanEditPage: React.FC = () => {
 
           <View className={styles.musclePanelHead}>
             <View className={styles.muscleHeadText}>
-              <Text className={styles.musclePanelTitle}>选择训练部位</Text>
+              <Text className={styles.musclePanelTitle}>这套计划练哪里？</Text>
               <Text className={styles.fieldHint}>
-                主训决定计划归类和详情页背景，次训用于统计
+                可多选，用于计划封面、筛选和历史计划推荐
               </Text>
             </View>
-            <Text className={styles.requiredBadge}>主训必选</Text>
+            <Text className={styles.requiredBadge}>
+              {selectedMuscles.length ? `已选 ${selectedMuscles.length}` : '可选'}
+            </Text>
           </View>
 
           <View className={styles.selectionSummary}>
-            {primaryMuscle ? (
-              <Text className={styles.summaryPrimary}>
-                主训 · {PLAN_MUSCLE_LABELS[primaryMuscle]}
-              </Text>
+            {selectedMuscles.length ? (
+              selectedMuscles.map((muscle) => (
+                <Text key={muscle} className={styles.summaryMuscle}>
+                  {PLAN_MUSCLE_LABELS[muscle]}
+                </Text>
+              ))
             ) : (
-              <Text className={styles.summaryEmpty}>请选择主训部位</Text>
+              <Text className={styles.summaryEmpty}>不选也可以直接保存</Text>
             )}
-            {secondaryMuscles.map((muscle) => (
-              <Text key={muscle} className={styles.summarySecondary}>
-                次训 · {PLAN_MUSCLE_LABELS[muscle]}
-              </Text>
-            ))}
           </View>
 
           <View className={styles.muscleMatrix}>
@@ -1418,48 +1398,15 @@ const PlanEditPage: React.FC = () => {
               <MuscleTile
                 key={muscle}
                 muscle={muscle}
-                active={primaryMuscle === muscle}
-                onClick={() => pickPrimary(muscle)}
+                active={selectedMuscles.includes(muscle)}
+                onClick={() => toggleMuscle(muscle)}
               />
             ))}
           </View>
 
-          <View className={styles.secondaryBlock}>
-            <View
-              className={styles.secondaryHead}
-              onClick={() => setSecondaryOpen((prev) => !prev)}
-            >
-              <View className={styles.muscleHeadText}>
-                <Text className={styles.secondaryTitle}>补充次训部位</Text>
-                <Text className={styles.fieldHint}>
-                  {secondaryMuscles.length
-                    ? `已选 ${secondaryMuscles.length} 个`
-                    : '可多选，没别的就留空'}
-                </Text>
-              </View>
-              <Text className={styles.secondaryToggle}>{secondaryOpen ? '收起' : '＋'}</Text>
-            </View>
-
-            {secondaryOpen ? (
-              <View className={styles.secondaryGrid}>
-                {PLAN_MUSCLE_GROUPS.map((muscle) => (
-                  <MuscleChip
-                    key={muscle}
-                    muscle={muscle}
-                    active={secondaryMuscles.includes(muscle)}
-                    disabled={primaryMuscle === muscle}
-                    onClick={() => toggleSecondary(muscle)}
-                  />
-                ))}
-              </View>
-            ) : null}
-
-            <View className={styles.muscleLegend}>
-              <Text className={styles.legendPrimary}>■ 主训</Text>
-              <Text className={styles.legendSecondary}>■ 次训</Text>
-              <Text className={styles.legendHint}>点击矩阵切换主训</Text>
-            </View>
-          </View>
+          <Text className={styles.muscleSelectionHint}>
+            点击已选部位可取消；计划保存后会显示为同等部位标签。
+          </Text>
         </View>
 
         {showHistory ? (
@@ -1492,7 +1439,9 @@ const PlanEditPage: React.FC = () => {
               ) : (
                 <View className={styles.historyEmpty}>
                   <Text className={styles.historyFootText}>
-                    还没有{primaryMuscle ? MUSCLE_LABELS[primaryMuscle] : ''}训练记录
+                    还没有
+                    {selectedMuscles.map((muscle) => PLAN_MUSCLE_LABELS[muscle]).join('、')}
+                    训练记录
                   </Text>
                   <Text
                     className={styles.historyFootLink}

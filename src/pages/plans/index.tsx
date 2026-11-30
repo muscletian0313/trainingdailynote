@@ -310,11 +310,10 @@ const PlansPage: React.FC = () => {
               {plan.restDay ? (
                 <Text className={styles.noMuscle}>休息日</Text>
               ) : plan.exercises.length ? (
-                muscles.map((muscle, index) => (
+                muscles.map((muscle) => (
                   <MuscleTag
                     key={muscle}
                     muscle={muscle}
-                    solid={index === 0}
                     className={styles.tag}
                   />
                 ))
@@ -462,11 +461,10 @@ const PlansPage: React.FC = () => {
                 <>
                   <View className={styles.tags}>
                     {draftMuscles.length ? (
-                      draftMuscles.map((muscle, index) => (
+                      draftMuscles.map((muscle) => (
                         <MuscleTag
                           key={muscle}
                           muscle={muscle}
-                          solid={index === 0}
                           className={styles.tag}
                         />
                       ))

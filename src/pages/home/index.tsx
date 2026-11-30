@@ -473,11 +473,10 @@ const HomePage: React.FC = () => {
 
           <View className={styles.planCardTags}>
             {plan.exercises.length ? (
-              muscles.map((muscle, index) => (
+              muscles.map((muscle) => (
                 <MuscleTag
                   key={muscle}
                   muscle={muscle}
-                  solid={index === 0}
                   className={styles.planTag}
                 />
               ))

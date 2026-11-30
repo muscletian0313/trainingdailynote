@@ -411,11 +411,10 @@ const PlanDetailPage: React.FC = () => {
 
             <View className={homeStyles.planCardTags} onClick={openPlanSettings}>
               {plan.exercises.length ? (
-                muscleTags.map((muscle, index) => (
+                muscleTags.map((muscle) => (
                   <MuscleTag
                     key={muscle}
                     muscle={muscle}
-                    solid={index === 0}
                     className={homeStyles.planTag}
                   />
                 ))
