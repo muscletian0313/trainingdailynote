@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Input, ScrollView } from '@tarojs/components';
 import dayjs from 'dayjs';
 import classnames from 'classnames';
@@ -111,6 +111,11 @@ const ExercisePicker: React.FC<ExercisePickerProps> = ({
   const [variants, setVariants] = useState<ExerciseVariants>({});
   /** 器械名称（选填，只有支持的器械动作才显示输入框） */
   const [equipmentName, setEquipmentName] = useState('');
+  /** 配置练法下拉关闭 */
+  const [variantDragOffset, setVariantDragOffset] = useState(0);
+  const [variantDragging, setVariantDragging] = useState(false);
+  const variantDragStartY = useRef<number | null>(null);
+  const variantDragOffsetRef = useRef(0);
 
   useEffect(() => {
     if (visible) {
@@ -123,6 +128,42 @@ const ExercisePicker: React.FC<ExercisePickerProps> = ({
       setEquipmentName('');
     }
   }, [visible, defaultMuscle]);
+
+  useEffect(() => {
+    setVariantDragOffset(0);
+    variantDragOffsetRef.current = 0;
+    setVariantDragging(false);
+    variantDragStartY.current = null;
+  }, [variantTarget]);
+
+  const startVariantDrag = (event: any) => {
+    const touch = event.touches?.[0] ?? event.changedTouches?.[0];
+    if (!touch) return;
+    variantDragStartY.current = touch.clientY;
+    setVariantDragging(true);
+  };
+
+  const moveVariantDrag = (event: any) => {
+    if (variantDragStartY.current === null) return;
+    const touch = event.touches?.[0] ?? event.changedTouches?.[0];
+    if (!touch) return;
+    const distance = Math.max(0, touch.clientY - variantDragStartY.current);
+    const next = Math.min(180, distance);
+    variantDragOffsetRef.current = next;
+    setVariantDragOffset(next);
+  };
+
+  const endVariantDrag = () => {
+    if (variantDragStartY.current === null) return;
+    variantDragStartY.current = null;
+    setVariantDragging(false);
+    if (variantDragOffsetRef.current >= 72) {
+      setVariantTarget(null);
+      return;
+    }
+    variantDragOffsetRef.current = 0;
+    setVariantDragOffset(0);
+  };
 
   const pickMuscle = (next: MuscleFilter) => {
     setMuscle(next);
@@ -757,22 +798,37 @@ const ExercisePicker: React.FC<ExercisePickerProps> = ({
         {/* 变式弹层：握法 / 握距这类选择，选完确定才算选中这个动作 */}
         {variantTarget ? (
           <View className={styles.variantMask} onClick={() => setVariantTarget(null)}>
-            <View className={styles.variantSheet} onClick={(event) => event.stopPropagation()}>
-              <View className={styles.dragHandle} />
-              <View className={styles.variantHead}>
+            <View
+              className={styles.variantSheet}
+              style={{
+                transform: variantDragOffset ? `translateY(${variantDragOffset}px)` : undefined,
+                transition: variantDragging ? 'none' : 'transform 0.18s ease-out'
+              }}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <View
+                className={styles.variantDragArea}
+                onTouchStart={startVariantDrag}
+                onTouchMove={moveVariantDrag}
+                onTouchEnd={endVariantDrag}
+                onTouchCancel={endVariantDrag}
+              >
+                <View className={styles.dragHandle} />
+              </View>
+              <View
+                className={styles.variantHead}
+                onTouchStart={startVariantDrag}
+                onTouchMove={moveVariantDrag}
+                onTouchEnd={endVariantDrag}
+                onTouchCancel={endVariantDrag}
+              >
                 <View>
                   <Text className={styles.variantKicker}>ACTION CONFIG</Text>
                   <Text className={styles.variantTitle}>配置练法</Text>
                 </View>
-                <Text className={styles.variantStep}>
-                  {single
-                    ? singleConfirmText === '替换'
-                      ? '替换动作'
-                      : '加入动作'
-                    : editingPicked
-                      ? '编辑练法'
-                      : '加入动作'}
-                </Text>
+                <View className={styles.close} onClick={() => setVariantTarget(null)}>
+                  <Text className={styles.closeText}>✕</Text>
+                </View>
               </View>
 
               <View className={styles.variantExercise}>
