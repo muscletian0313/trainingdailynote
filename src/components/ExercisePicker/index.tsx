@@ -2,7 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Input, ScrollView } from '@tarojs/components';
 import classnames from 'classnames';
 import type { Exercise, ExerciseVariants, MuscleGroup } from '@/types';
-import { MUSCLE_GROUPS, MUSCLE_LABELS, equipmentNamePlaceholder, supportsEquipmentName } from '@/constants';
+import {
+  MUSCLE_COLORS,
+  MUSCLE_GROUPS,
+  MUSCLE_LABELS,
+  equipmentNamePlaceholder,
+  supportsEquipmentName
+} from '@/constants';
 import { matchesMuscleFilter, sortBySimilarity, sortFullbodyLast, useAllExercises, variantDefaultsFor } from '@/store/useExerciseStore';
 import { usePlanStore } from '@/store/usePlanStore';
 import { useSessionStore } from '@/store/useSessionStore';
@@ -15,6 +21,7 @@ import {
   variantOptionsOf
 } from '@/data/exerciseVariants';
 import MuscleTag from '@/components/MuscleTag';
+import { withAlpha } from '@/utils/format';
 import styles from './index.module.scss';
 
 type MuscleFilter = 'all' | MuscleGroup;
@@ -31,6 +38,13 @@ export interface PickedExercise {
   equipmentName?: string;
 }
 
+interface RecentPick {
+  exercise: Exercise;
+  variants?: ExerciseVariants;
+  equipmentName?: string;
+  lastText: string;
+}
+
 /** 已选条目的唯一标识：同一动作可以并存「不填器械名」和「鹦鹉螺」两条 */
 function pickKeyOf(exerciseId: string, equipmentName?: string): string {
   return `${exerciseId}::${(equipmentName ?? '').trim()}`;
@@ -39,6 +53,17 @@ function pickKeyOf(exerciseId: string, equipmentName?: string): string {
 /** 器械名动作（器械划船（鹦鹉螺））走变式 / 名称判断时用基础动作名 */
 function variantNameOf(item: Exercise): string {
   return isEquipmentExercise(item) ? item.baseName : item.name;
+}
+
+function setUsageText(
+  sets: Array<{ weight: number; reps: number; done?: boolean; durationMin?: number }>
+): string {
+  const usable = sets.filter((item) => item.done !== false);
+  const last = usable[usable.length - 1];
+  if (!last) return '';
+  if ((last.durationMin ?? 0) > 0) return `上次 ${last.durationMin} 分钟`;
+  if (last.weight > 0) return `上次 ${last.weight}kg × ${last.reps}`;
+  return `上次 ${last.reps} 次`;
 }
 
 interface ExercisePickerProps {
@@ -147,6 +172,65 @@ const ExercisePicker: React.FC<ExercisePickerProps> = ({
     return result;
   }, [plans, sessions]);
 
+  /**
+   * 最近使用按“动作 + 器械名称”去重。
+   * 优先取训练记录里的真实完成组，其次取计划里的目标组，列表和快捷卡共用这份文案。
+   */
+  const { lastUsageByKey, recentPool } = useMemo(() => {
+    const usage = new Map<string, string>();
+    const recent: RecentPick[] = [];
+    const seen = new Set<string>();
+    const add = (
+      exerciseId: string,
+      equipmentName: string | undefined,
+      variants: ExerciseVariants | undefined,
+      lastText: string
+    ) => {
+      const equipmentRow = equipmentName
+        ? equipmentRows.find(
+            (item) =>
+              item.baseId === exerciseId &&
+              item.equipmentName.trim() === equipmentName.trim()
+          )
+        : undefined;
+      const exercise = equipmentRow ?? exercises.find((item) => item.id === exerciseId);
+      if (!exercise) return;
+      const key = pickKeyOf(exerciseId, equipmentName);
+      if (!usage.has(key)) usage.set(key, lastText);
+      if (seen.has(key)) return;
+      seen.add(key);
+      recent.push({ exercise, variants, equipmentName, lastText });
+    };
+
+    [...sessions]
+      .sort((a, b) => (b.endedAt ?? b.startedAt) - (a.endedAt ?? a.startedAt))
+      .forEach((session) => {
+        session.exercises.forEach((item) => {
+          add(
+            item.exerciseId,
+            item.equipmentName,
+            item.variants,
+            setUsageText(item.sets) || '最近练过'
+          );
+        });
+      });
+
+    [...plans]
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .forEach((plan) => {
+        plan.exercises.forEach((item) => {
+          const text =
+            setUsageText(item.sets) ||
+            ((item.targetDurationMin ?? 0) > 0
+              ? `计划 ${item.targetDurationMin} 分钟`
+              : '计划中');
+          add(item.exerciseId, item.equipmentName, item.variants, text);
+        });
+      });
+
+    return { lastUsageByKey: usage, recentPool: recent };
+  }, [equipmentRows, exercises, plans, sessions]);
+
   const list = useMemo(() => {
     const text = keyword.trim();
     const filter = (pool: Exercise[]) =>
@@ -174,6 +258,18 @@ const ExercisePicker: React.FC<ExercisePickerProps> = ({
     similarToId
   ]);
 
+  const visibleRecent = useMemo(() => {
+    const text = keyword.trim();
+    return recentPool
+      .filter((item) => {
+        const matchMuscle =
+          muscle === 'all' || matchesMuscleFilter(item.exercise, muscle);
+        const matchText = !text || item.exercise.name.includes(text);
+        return matchMuscle && matchText;
+      })
+      .slice(0, 3);
+  }, [keyword, muscle, recentPool]);
+
   /** 自定义那一栏的角标数字（跟着肌群筛选走，搜索不缩） */
   const customCount = useMemo(
     () =>
@@ -183,12 +279,29 @@ const ExercisePicker: React.FC<ExercisePickerProps> = ({
     [equipmentRows, selfCustomExercises, muscle]
   );
 
-  const toggleSelect = (item: Exercise) => {
+  const removePicked = (item: Exercise) => {
+    const equipmentRow = isEquipmentExercise(item);
+    const baseId = equipmentRow ? item.baseId : item.id;
+    const equipmentName = equipmentRow ? item.equipmentName : undefined;
+    setPicked((prev) =>
+      prev.filter(
+        (entry) =>
+          pickKeyOf(entry.exerciseId, entry.equipmentName) !==
+          pickKeyOf(baseId, equipmentName)
+      )
+    );
+  };
+
+  const toggleSelect = (
+    item: Exercise,
+    preferred?: { variants?: ExerciseVariants; equipmentName?: string }
+  ) => {
     const equipmentRow = isEquipmentExercise(item);
     /** 计划 / 记录里存的是基础动作 id，器械名单独存 */
     const baseId = equipmentRow ? item.baseId : item.id;
     const variantName = variantNameOf(item);
-    const presetName = equipmentRow ? item.equipmentName : '';
+    const presetName =
+      preferred?.equipmentName ?? (equipmentRow ? item.equipmentName : '');
     const existing = picked.find(
       (entry) => pickKeyOf(entry.exerciseId, entry.equipmentName) === pickKeyOf(baseId, presetName)
     );
@@ -199,11 +312,16 @@ const ExercisePicker: React.FC<ExercisePickerProps> = ({
     const remembered = lastVariants.get(pickKeyOf(baseId, presetName));
     const entryVariants =
       existing?.variants ??
-      (forced
-        ? reconcileVariants(variantName, { ...defaultVariants(variantName), ...forced })
-        : remembered
-          ? reconcileVariants(variantName, { ...defaultVariants(variantName), ...remembered })
-          : defaultVariants(variantName));
+      (preferred?.variants
+        ? reconcileVariants(variantName, {
+            ...defaultVariants(variantName),
+            ...preferred.variants
+          })
+        : forced
+          ? reconcileVariants(variantName, { ...defaultVariants(variantName), ...forced })
+          : remembered
+            ? reconcileVariants(variantName, { ...defaultVariants(variantName), ...remembered })
+            : defaultVariants(variantName));
     const groups = variantGroupsOf(variantName, entryVariants);
     // 还有要在这一步挑的变式（握法 / 角度等），或需要填器械名称：先弹一层
     if (
@@ -234,6 +352,38 @@ const ExercisePicker: React.FC<ExercisePickerProps> = ({
           )
         : [...prev, entry]
     );
+  };
+
+  const itemKeyOf = (item: Exercise) => {
+    const equipmentRow = isEquipmentExercise(item);
+    return pickKeyOf(
+      equipmentRow ? item.baseId : item.id,
+      equipmentRow ? item.equipmentName : ''
+    );
+  };
+
+  const itemNeedsConfig = (item: Exercise, variants?: ExerciseVariants) => {
+    const name = variantNameOf(item);
+    return (
+      variantGroupsOf(name, variants ?? defaultVariants(name)).length > 0 ||
+      supportsEquipmentName(name)
+    );
+  };
+
+  const handleItemPress = (item: Exercise) => {
+    const selected = picked.some((entry) => pickKeyOf(entry.exerciseId, entry.equipmentName) === itemKeyOf(item));
+    if (!selected) {
+      toggleSelect(item);
+      return;
+    }
+    const current = picked.find(
+      (entry) => pickKeyOf(entry.exerciseId, entry.equipmentName) === itemKeyOf(item)
+    );
+    if (itemNeedsConfig(item, current?.variants)) {
+      toggleSelect(item);
+      return;
+    }
+    removePicked(item);
   };
 
   /** 变式弹层里点「确定」：进已选列表（已存在就更新），或直接替换 */
@@ -298,141 +448,299 @@ const ExercisePicker: React.FC<ExercisePickerProps> = ({
     <View className={styles.overlay}>
       <View className={styles.mask} onClick={onClose} />
       <View className={styles.panel}>
+        <View className={styles.dragHandle} />
         <View className={styles.header}>
-          <Text className={styles.title}>{title}</Text>
-          <View className={styles.close} onClick={onClose}>
-            <Text className={styles.closeText}>✕</Text>
+          <View className={styles.headerMain}>
+            <Text className={styles.title}>{title}</Text>
+            <Text className={styles.subtitle}>
+              {defaultMuscle
+                ? `${MUSCLE_LABELS[defaultMuscle]}日 · 先选动作，再配置组次`
+                : '从动作库快速添加训练动作'}
+            </Text>
+          </View>
+          <View className={styles.headerActions}>
+            {!single && picked.length ? (
+              <Text className={styles.pickedCount}>{picked.length} 已选</Text>
+            ) : null}
+            <View className={styles.close} onClick={onClose}>
+              <Text className={styles.closeText}>✕</Text>
+            </View>
           </View>
         </View>
 
         <View className={styles.searchWrap}>
-          <Input
-            className={styles.searchInput}
-            value={keyword}
-            placeholder="搜索动作名称"
-            placeholderStyle="color:#6f6f7d"
-            confirmType="search"
-            // 键盘弹起时不推动页面，避免把底层画布带着滚
-            adjustPosition={false}
-            onInput={(event) => setKeyword(event.detail.value)}
-          />
+          <View className={styles.searchBox}>
+            <View className={styles.searchGlyph} />
+            <Input
+              className={styles.searchInput}
+              value={keyword}
+              placeholder="搜索动作、器械"
+              placeholderStyle="color:#6f6f7d"
+              confirmType="search"
+              // 键盘弹起时不推动页面，避免把底层画布带着滚
+              adjustPosition={false}
+              onInput={(event) => setKeyword(event.detail.value)}
+            />
+            {keyword ? (
+              <View className={styles.searchClear} onClick={() => setKeyword('')}>
+                <Text className={styles.searchClearText}>✕</Text>
+              </View>
+            ) : null}
+          </View>
         </View>
 
-        <View className={styles.chips}>
-          <View
-            className={classnames(styles.chip, muscle === 'all' && styles.chipActive)}
-            onClick={() => pickMuscle('all')}
-          >
-            <Text className={classnames(styles.chipText, muscle === 'all' && styles.chipTextActive)}>
-              全部
-            </Text>
-          </View>
-          {MUSCLE_GROUPS.map((group) => (
+        <ScrollView scrollX className={styles.muscleScroll}>
+          <View className={styles.chips}>
             <View
-              key={group}
-              className={classnames(styles.chip, muscle === group && styles.chipActive)}
-              onClick={() => pickMuscle(group)}
+              className={classnames(styles.chip, muscle === 'all' && styles.chipActive)}
+              onClick={() => pickMuscle('all')}
             >
               <Text
-                className={classnames(styles.chipText, muscle === group && styles.chipTextActive)}
+                className={classnames(styles.chipText, muscle === 'all' && styles.chipTextActive)}
               >
-                {MUSCLE_LABELS[group]}
+                全部
               </Text>
             </View>
-          ))}
-        </View>
+            {MUSCLE_GROUPS.map((group) => (
+              <View
+                key={group}
+                className={classnames(styles.chip, muscle === group && styles.chipActive)}
+                onClick={() => pickMuscle(group)}
+              >
+                <Text
+                  className={classnames(
+                    styles.chipText,
+                    muscle === group && styles.chipTextActive
+                  )}
+                >
+                  {MUSCLE_LABELS[group]}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </ScrollView>
 
-        {/* 常规 / 自定义：改过名称的动作算自定义，只改标签不算 */}
-        <View className={styles.sourceSwitch}>
-          <View
-            className={classnames(
-              styles.sourceItem,
-              source === 'regular' && styles.sourceItemActive
-            )}
-            onClick={() => setSource('regular')}
-          >
-            <Text
+        {visibleRecent.length ? (
+          <>
+            <View className={styles.miniSectionHead}>
+              <Text className={styles.miniSectionTitle}>最近使用</Text>
+              <Text className={styles.miniSectionHint}>按上次练法带入</Text>
+            </View>
+            <ScrollView scrollX className={styles.recentScroll}>
+              <View className={styles.recentRow}>
+                {visibleRecent.map((recent) => (
+                  <View
+                    key={`${recent.exercise.id}-${recent.equipmentName ?? ''}`}
+                    className={styles.recentCard}
+                    onClick={() =>
+                      toggleSelect(recent.exercise, {
+                        variants: recent.variants,
+                        equipmentName: recent.equipmentName
+                      })
+                    }
+                  >
+                    <View className={styles.recentTop}>
+                      <Text className={styles.recentKicker}>
+                        {MUSCLE_LABELS[recent.exercise.muscle]}
+                      </Text>
+                      <Text className={styles.recentArrow}>↗</Text>
+                    </View>
+                    <Text className={styles.recentName} numberOfLines={2}>
+                      {recent.exercise.name}
+                    </Text>
+                    <Text className={styles.recentLast} numberOfLines={1}>
+                      {recent.lastText}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </ScrollView>
+          </>
+        ) : null}
+
+        <View className={styles.listToolbar}>
+          <View className={styles.sourceSwitch}>
+            <View
               className={classnames(
-                styles.sourceText,
-                source === 'regular' && styles.sourceTextActive
+                styles.sourceItem,
+                source === 'regular' && styles.sourceItemActive
               )}
+              onClick={() => setSource('regular')}
             >
-              常规
-            </Text>
-          </View>
-          <View
-            className={classnames(
-              styles.sourceItem,
-              source === 'custom' && styles.sourceItemActive
-            )}
-            onClick={() => setSource('custom')}
-          >
-            <Text
+              <Text
+                className={classnames(
+                  styles.sourceText,
+                  source === 'regular' && styles.sourceTextActive
+                )}
+              >
+                全部动作
+              </Text>
+            </View>
+            <View
               className={classnames(
-                styles.sourceText,
-                source === 'custom' && styles.sourceTextActive
+                styles.sourceItem,
+                source === 'custom' && styles.sourceItemActive
               )}
+              onClick={() => setSource('custom')}
             >
-              {`自定义 ${customCount}`}
-            </Text>
+              <Text
+                className={classnames(
+                  styles.sourceText,
+                  source === 'custom' && styles.sourceTextActive
+                )}
+              >
+                {`我的动作 ${customCount}`}
+              </Text>
+            </View>
           </View>
+          <Text className={styles.resultCount}>{list.length} 个</Text>
         </View>
 
         <ScrollView scrollY className={styles.list}>
-          {list.length ? (
-            list.map((item) => {
-              const equipmentRow = isEquipmentExercise(item);
-              const rowKey = pickKeyOf(
-                equipmentRow ? item.baseId : item.id,
-                equipmentRow ? item.equipmentName : ''
-              );
-              const selected = picked.some(
-                (entry) => pickKeyOf(entry.exerciseId, entry.equipmentName) === rowKey
-              );
-              // 筛选状态下：全身动作仍标「全身」，其余按当前挑的部位标注
-              // （窄握卧推出现在三头里时就标三头，不会看着别扭）
-              const tagMuscle =
-                muscle === 'all' || item.muscle === 'fullbody' ? item.muscle : muscle;
-              return (
-                <View key={item.id} className={styles.item} onClick={() => toggleSelect(item)}>
-                  <View className={styles.itemMain}>
-                    <View className={styles.itemNameRow}>
-                      <Text className={styles.itemName}>{item.name}</Text>
+          <View className={styles.listInner}>
+            {list.length ? (
+              list.map((item) => {
+                const equipmentRow = isEquipmentExercise(item);
+                const rowKey = pickKeyOf(
+                  equipmentRow ? item.baseId : item.id,
+                  equipmentRow ? item.equipmentName : ''
+                );
+                const selected = picked.some(
+                  (entry) => pickKeyOf(entry.exerciseId, entry.equipmentName) === rowKey
+                );
+                // 筛选状态下：全身动作仍标「全身」，其余按当前挑的部位标注
+                // （窄握卧推出现在三头里时就标三头，不会看着别扭）
+                const tagMuscle =
+                  muscle === 'all' || item.muscle === 'fullbody' ? item.muscle : muscle;
+                const color = MUSCLE_COLORS[tagMuscle];
+                const lastText = lastUsageByKey.get(rowKey);
+                return (
+                  <View
+                    key={item.id}
+                    className={classnames(styles.item, selected && styles.itemActive)}
+                    onClick={() => handleItemPress(item)}
+                  >
+                    <View
+                      className={styles.exerciseIcon}
+                      style={{
+                        borderColor: withAlpha(color, 0.36),
+                        backgroundColor: withAlpha(color, 0.13)
+                      }}
+                    >
+                      <Text className={styles.exerciseIconText} style={{ color }}>
+                        {item.name.slice(0, 1)}
+                      </Text>
                     </View>
-                    <View className={styles.itemMeta}>
-                      <MuscleTag muscle={tagMuscle} />
-                      <Text className={styles.equipment}>{item.equipment}</Text>
+                    <View className={styles.itemMain}>
+                      <View className={styles.itemNameRow}>
+                        <Text className={styles.itemName}>{item.name}</Text>
+                        {item.isCustom ? (
+                          <Text className={styles.customTag}>
+                            {equipmentRow ? '器械记录' : '自定义'}
+                          </Text>
+                        ) : null}
+                        {itemNeedsConfig(item) ? (
+                          <Text className={styles.configTag}>练法</Text>
+                        ) : null}
+                      </View>
+                      <View className={styles.itemMeta}>
+                        <MuscleTag muscle={tagMuscle} />
+                        <Text className={styles.equipment}>{item.equipment}</Text>
+                        <Text className={styles.lastUsed} numberOfLines={1}>
+                          {lastText || '还没有训练记录'}
+                        </Text>
+                      </View>
+                    </View>
+                    <View
+                      className={classnames(styles.check, selected && styles.checkActive)}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        if (selected) {
+                          removePicked(item);
+                        } else {
+                          toggleSelect(item);
+                        }
+                      }}
+                    >
+                      <Text className={classnames(styles.checkText, selected && styles.checkTextActive)}>
+                        {selected ? '✓' : '+'}
+                      </Text>
                     </View>
                   </View>
-                  <View className={classnames(styles.check, selected && styles.checkActive)}>
-                    {selected ? <Text className={styles.checkText}>✓</Text> : null}
-                  </View>
-                </View>
-              );
-            })
-          ) : (
-            <View className={styles.emptyTip}>
-              <Text className={styles.emptyText}>
-                {source === 'custom' && !customCount
-                  ? '还没有自定义动作，添加时填个具体名称就会收进来'
-                  : '没有找到匹配的动作'}
-              </Text>
-            </View>
-          )}
+                );
+              })
+            ) : (
+              <View className={styles.emptyTip}>
+                <View className={styles.emptyMark}>＋</View>
+                <Text className={styles.emptyTitle}>没有找到匹配的动作</Text>
+                <Text className={styles.emptyText}>
+                  {source === 'custom' && !customCount
+                    ? '添加动作时填写具体器械名称，或在动作页新建自定义动作'
+                    : '换个关键词或部位再试一次'}
+                </Text>
+              </View>
+            )}
+          </View>
         </ScrollView>
+
+        {!single && picked.length ? (
+          <View className={styles.selectedTray}>
+            <View className={styles.trayHead}>
+              <Text className={styles.trayTitle}>已选 {picked.length} 个动作</Text>
+              <Text className={styles.trayHint}>点标签移除</Text>
+            </View>
+            <ScrollView scrollX className={styles.trayScroll}>
+              <View className={styles.trayChips}>
+                {picked.map((entry) => {
+                  const base = exercises.find((item) => item.id === entry.exerciseId);
+                  const name = base?.name ?? '已下架';
+                  return (
+                    <View
+                      key={pickKeyOf(entry.exerciseId, entry.equipmentName)}
+                      className={styles.trayChip}
+                      onClick={() =>
+                        setPicked((prev) =>
+                          prev.filter(
+                            (row) =>
+                              pickKeyOf(row.exerciseId, row.equipmentName) !==
+                              pickKeyOf(entry.exerciseId, entry.equipmentName)
+                          )
+                        )
+                      }
+                    >
+                      <Text className={styles.trayChipText}>
+                        {entry.equipmentName
+                          ? `${name}（${entry.equipmentName}） ×`
+                          : `${name} ×`}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+            </ScrollView>
+          </View>
+        ) : null}
 
         <View className={styles.footer}>
           {single ? (
             <Text className={styles.singleTip}>{singleHint}</Text>
           ) : (
-            <View
-              className={classnames(styles.confirm, !picked.length && styles.confirmDisabled)}
-              onClick={handleConfirm}
-            >
-              <Text className={styles.confirmText}>
-                {picked.length ? `${confirmText} (${picked.length})` : '请选择动作'}
-              </Text>
-            </View>
+            <>
+              <View className={styles.footerSummary}>
+                <Text className={styles.footerSummaryValue}>
+                  {picked.length ? `${picked.length} 个动作` : '还未选择'}
+                </Text>
+                <Text className={styles.footerSummaryHint}>可继续多选</Text>
+              </View>
+              <View
+                className={classnames(styles.confirm, !picked.length && styles.confirmDisabled)}
+                onClick={handleConfirm}
+              >
+                <Text className={styles.confirmText}>
+                  {picked.length ? `${confirmText} ${picked.length}` : '请选择动作'}
+                </Text>
+              </View>
+            </>
           )}
         </View>
 
@@ -440,77 +748,135 @@ const ExercisePicker: React.FC<ExercisePickerProps> = ({
         {variantTarget ? (
           <View className={styles.variantMask} onClick={() => setVariantTarget(null)}>
             <View className={styles.variantSheet} onClick={(event) => event.stopPropagation()}>
-              <ScrollView scrollY className={styles.variantScroll}>
+              <View className={styles.dragHandle} />
               <View className={styles.variantHead}>
-                <View className={styles.variantHeadMain}>
-                  <Text className={styles.variantTitle}>{variantTarget.name}</Text>
-                  {supportsEquipmentName(variantSheetName) ? (
+                <View>
+                  <Text className={styles.variantKicker}>ACTION CONFIG</Text>
+                  <Text className={styles.variantTitle}>配置练法</Text>
+                </View>
+                <Text className={styles.variantStep}>
+                  {single
+                    ? singleConfirmText === '替换'
+                      ? '替换动作'
+                      : '加入动作'
+                    : editingPicked
+                      ? '编辑练法'
+                      : '加入动作'}
+                </Text>
+              </View>
+
+              <View className={styles.variantExercise}>
+                <View
+                  className={styles.variantExerciseIcon}
+                  style={{
+                    borderColor: withAlpha(MUSCLE_COLORS[variantTarget.muscle], 0.36),
+                    backgroundColor: withAlpha(MUSCLE_COLORS[variantTarget.muscle], 0.13)
+                  }}
+                >
+                  <Text
+                    className={styles.variantExerciseIconText}
+                    style={{ color: MUSCLE_COLORS[variantTarget.muscle] }}
+                  >
+                    {variantTarget.name.slice(0, 1)}
+                  </Text>
+                </View>
+                <View className={styles.variantExerciseMain}>
+                  <Text className={styles.variantExerciseName} numberOfLines={1}>
+                    {variantTarget.name}
+                  </Text>
+                  <View className={styles.variantExerciseMeta}>
+                    <MuscleTag muscle={variantTarget.muscle} />
+                    <Text className={styles.variantEquipment}>{variantTarget.equipment}</Text>
+                  </View>
+                </View>
+                {editingPicked ? (
+                  <Text className={styles.variantRemembered}>已加入</Text>
+                ) : null}
+              </View>
+
+              <ScrollView scrollY className={styles.variantScroll}>
+                {supportsEquipmentName(variantSheetName) ? (
+                  <View className={styles.variantInputBlock}>
+                    <Text className={styles.variantInputLabel}>器械名称 · 选填</Text>
                     <Input
-                      className={styles.variantHeadInput}
+                      className={styles.variantInput}
                       value={equipmentName}
                       maxlength={12}
                       placeholder={equipmentNamePlaceholder(variantSheetName)}
-                      placeholderStyle="color:#4a4a55"
+                      placeholderStyle="color:#5f5f6c"
                       adjustPosition={false}
                       onInput={(event) => setEquipmentName(event.detail.value)}
                     />
-                  ) : null}
-                </View>
-                <View className={styles.variantClose} onClick={() => setVariantTarget(null)}>
-                  <Text className={styles.variantCloseText}>✕</Text>
-                </View>
-              </View>
-
-              {selectableGroupsOf(variantSheetName, variants).map((group) => (
-                <View key={group.key} className={styles.variantRow}>
-                  <Text className={styles.variantLabel}>{group.label}</Text>
-                  <View className={styles.variantOptions}>
-                    {variantOptionsOf(variantSheetName, group.key, variants).map((option) => {
-                      const active = variants[group.key] === option.key;
-                      return (
-                        <View
-                          key={option.key}
-                          className={classnames(
-                            styles.variantChip,
-                            active && styles.variantChipActive
-                          )}
-                          onClick={() =>
-                            setVariants((prev) =>
-                              reconcileVariants(variantSheetName, {
-                                ...prev,
-                                [group.key]: option.key
-                              })
-                            )
-                          }
-                        >
-                          <Text
-                            className={classnames(
-                              styles.variantChipText,
-                              active && styles.variantChipTextActive
-                            )}
-                          >
-                            {option.label}
-                          </Text>
-                        </View>
-                      );
-                    })}
                   </View>
-                </View>
-              ))}
+                ) : null}
 
-              {/* 写死的变式：灰着显示、点不动，只是让用户看 */}
-              {lockedVariantsOf(variantSheetName, variants).map((item) => (
-                <View key={item.groupKey} className={styles.variantRow}>
-                  <Text className={styles.variantLabel}>{item.groupLabel}</Text>
-                  <View className={styles.variantOptions}>
-                    <View className={classnames(styles.variantChip, styles.variantChipLocked)}>
-                      <Text className={classnames(styles.variantChipText, styles.variantChipTextLocked)}>
-                        {item.optionLabel}
-                      </Text>
+                {selectableGroupsOf(variantSheetName, variants).map((group) => (
+                  <View key={group.key} className={styles.variantGroup}>
+                    <View className={styles.variantGroupHead}>
+                      <Text className={styles.variantLabel}>{group.label}</Text>
+                      <Text className={styles.variantHint}>选择后自动记住</Text>
+                    </View>
+                    <View className={styles.variantOptions}>
+                      {variantOptionsOf(variantSheetName, group.key, variants).map((option) => {
+                        const active = variants[group.key] === option.key;
+                        return (
+                          <View
+                            key={option.key}
+                            className={classnames(
+                              styles.variantOption,
+                              active && styles.variantOptionActive
+                            )}
+                            onClick={() =>
+                              setVariants((prev) =>
+                                reconcileVariants(variantSheetName, {
+                                  ...prev,
+                                  [group.key]: option.key
+                                })
+                              )
+                            }
+                          >
+                            {active ? <Text className={styles.variantCheck}>✓</Text> : null}
+                            <Text
+                              className={classnames(
+                                styles.variantOptionText,
+                                active && styles.variantOptionTextActive
+                              )}
+                            >
+                              {option.label}
+                            </Text>
+                          </View>
+                        );
+                      })}
                     </View>
                   </View>
+                ))}
+
+                {/* 写死的变式：灰着显示、点不动，只是让用户看 */}
+                {lockedVariantsOf(variantSheetName, variants).map((item) => (
+                  <View key={item.groupKey} className={styles.variantGroup}>
+                    <View className={styles.variantGroupHead}>
+                      <Text className={styles.variantLabel}>{item.groupLabel}</Text>
+                      <Text className={styles.variantHint}>固定选项</Text>
+                    </View>
+                    <View className={styles.variantOptions}>
+                      <View className={classnames(styles.variantOption, styles.variantOptionLocked)}>
+                        <Text
+                          className={classnames(
+                            styles.variantOptionText,
+                            styles.variantOptionTextLocked
+                          )}
+                        >
+                          {item.optionLabel}
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+                ))}
+
+                <View className={styles.variantNote}>
+                  下次再选这个动作时，会自动带出当前练法和器械名称，不用重复配置。
                 </View>
-              ))}
+              </ScrollView>
 
               <View className={styles.variantActions}>
                 {editingPicked ? (
@@ -526,7 +892,6 @@ const ExercisePicker: React.FC<ExercisePickerProps> = ({
                   </Text>
                 </View>
               </View>
-              </ScrollView>
             </View>
           </View>
         ) : null}

@@ -23,11 +23,15 @@
   right: 0;
   bottom: 0;
   left: 0;
-  height: 82vh;
+  height: 89vh;
   display: flex;
   flex-direction: column;
-  background: $color-bg-elevated;
-  border-radius: $radius-xl $radius-xl 0 0;
+  overflow: hidden;
+  border-top: $border-hard solid $color-border;
+  border-radius: 28rpx 28rpx 0 0;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(255, 107, 44, 0.1), transparent 32%),
+    $color-bg-elevated;
   animation: slideUp $transition-base;
 }
 
@@ -35,103 +39,312 @@
   from {
     transform: translateY(100%);
   }
+
   to {
     transform: translateY(0);
   }
+}
+
+.dragHandle {
+  width: 76rpx;
+  height: 7rpx;
+  flex-shrink: 0;
+  margin: 14rpx auto 0;
+  border-radius: $radius-round;
+  background: $color-surface-mid;
 }
 
 .header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: $spacing-lg $page-padding $spacing-sm;
   flex-shrink: 0;
+  padding: 18rpx 24rpx 14rpx;
+}
+
+.headerMain {
+  flex: 1;
+  min-width: 0;
 }
 
 .title {
-  font-size: $font-size-xl;
-  font-weight: $font-weight-semibold;
+  display: block;
+  font-size: 44rpx;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -1rpx;
   color: $color-text-primary;
+}
+
+.subtitle {
+  display: block;
+  margin-top: 7rpx;
+  font-size: 21rpx;
+  color: $color-text-tertiary;
+}
+
+.headerActions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-left: 16rpx;
+}
+
+.pickedCount {
+  height: 46rpx;
+  padding: 0 14rpx;
+  border: 2rpx solid rgba(255, 107, 44, 0.38);
+  border-radius: $radius-sm;
+  background: $color-primary-soft;
+  font-size: 20rpx;
+  font-weight: 800;
+  line-height: 42rpx;
+  color: $color-primary;
 }
 
 .close {
-  width: 56rpx;
-  height: 56rpx;
-  border-radius: $radius-round;
+  width: 52rpx;
+  height: 52rpx;
+  border: $border-hard solid $color-divider;
+  border-radius: 50%;
   background: $color-bg-hover;
   @include flex-center;
+
+  &:active {
+    background: $color-border;
+  }
 }
 
 .closeText {
-  font-size: $font-size-sm;
-  color: $color-text-secondary;
+  font-size: 25rpx;
   line-height: 1;
+  color: $color-text-secondary;
 }
 
 .searchWrap {
-  padding: 0 $page-padding $spacing-sm;
   flex-shrink: 0;
+  padding: 0 20rpx 12rpx;
+}
+
+.searchBox {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 80rpx;
+  padding: 0 54rpx 0 72rpx;
+  box-sizing: border-box;
+  border: $border-hard solid $color-divider;
+  border-radius: $radius-md;
+  background: $color-bg-input;
+}
+
+.searchGlyph {
+  position: absolute;
+  left: 26rpx;
+  width: 23rpx;
+  height: 23rpx;
+  border: 3rpx solid $color-text-tertiary;
+  border-radius: 50%;
+
+  &::after {
+    content: '';
+    position: absolute;
+    right: -10rpx;
+    bottom: -7rpx;
+    width: 12rpx;
+    height: 3rpx;
+    border-radius: 3rpx;
+    background: $color-text-tertiary;
+    transform: rotate(45deg);
+  }
 }
 
 .searchInput {
+  width: 100%;
   height: 76rpx;
-  padding: 0 $spacing-md;
-  border-radius: $radius-md;
-  background: $color-bg-input;
-  font-size: $font-size-md;
+  padding: 0;
+  background: transparent;
+  font-size: 27rpx;
   color: $color-text-primary;
 }
 
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  padding: 0 $page-padding $spacing-sm;
+.searchClear {
+  position: absolute;
+  right: 12rpx;
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 50%;
+  @include flex-center;
+
+  &:active {
+    background: $color-bg-hover;
+  }
+}
+
+.searchClearText {
+  font-size: 20rpx;
+  color: $color-text-tertiary;
+}
+
+.muscleScroll {
+  width: 100%;
   flex-shrink: 0;
+  padding-bottom: 10rpx;
+  white-space: nowrap;
+}
+
+.chips {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 20rpx;
 }
 
 .chip {
-  height: 60rpx;
-  padding: 0 26rpx;
-  margin: 0 $spacing-xs $spacing-xs 0;
-  border-radius: $radius-button;
-  background: $color-bg-hover;
+  height: 54rpx;
+  flex-shrink: 0;
+  margin-right: 9rpx;
+  padding: 0 20rpx;
+  border: $border-hard solid $color-divider;
+  border-radius: $radius-sm;
+  background: $color-bg-card;
   @include flex-center;
   transition: all $transition-fast;
 }
 
 .chipActive {
+  border-color: $color-primary;
   background: $color-primary;
 }
 
 .chipText {
-  font-size: $font-size-sm;
+  font-size: 22rpx;
+  font-weight: 700;
   color: $color-text-secondary;
   white-space: nowrap;
 }
 
 .chipTextActive {
   color: $color-text-inverse;
-  font-weight: $font-weight-semibold;
 }
 
-/* 常规 / 自定义 分段切换 */
+.miniSectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  padding: 3rpx 20rpx 10rpx;
+}
+
+.miniSectionTitle {
+  font-size: 25rpx;
+  font-weight: 800;
+  color: $color-text-primary;
+}
+
+.miniSectionHint {
+  font-size: 19rpx;
+  color: $color-text-tertiary;
+}
+
+.recentScroll {
+  width: 100%;
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding-bottom: 14rpx;
+}
+
+.recentRow {
+  display: inline-flex;
+  padding: 0 20rpx;
+}
+
+.recentCard {
+  position: relative;
+  width: 224rpx;
+  height: 128rpx;
+  flex-shrink: 0;
+  margin-right: 10rpx;
+  padding: 15rpx 16rpx;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: $border-hard solid rgba(255, 107, 44, 0.26);
+  border-radius: $radius-lg;
+  background:
+    radial-gradient(circle at 100% 100%, rgba(255, 107, 44, 0.18), transparent 48%),
+    $color-bg-card;
+
+  &:active {
+    transform: scale(0.98);
+  }
+}
+
+.recentTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.recentKicker {
+  font-size: 16rpx;
+  font-weight: 800;
+  letter-spacing: 1rpx;
+  color: $color-text-tertiary;
+}
+
+.recentArrow {
+  font-size: 21rpx;
+  font-weight: 900;
+  color: $color-primary;
+}
+
+.recentName {
+  display: block;
+  margin-top: 9rpx;
+  overflow: hidden;
+  font-size: 24rpx;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: normal;
+  color: $color-text-primary;
+}
+
+.recentLast {
+  display: block;
+  margin-top: 7rpx;
+  overflow: hidden;
+  font-size: 18rpx;
+  color: $color-text-tertiary;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.listToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  padding: 0 20rpx 12rpx;
+}
+
 .sourceSwitch {
   display: flex;
   gap: 4rpx;
-  margin: 0 $page-padding $spacing-sm;
-  padding: 6rpx;
-  border-radius: $radius-button;
+  padding: 4rpx;
+  border: $border-hard solid $color-divider;
+  border-radius: $radius-sm;
   background: $color-bg-card;
-  border: 2rpx solid $color-border;
-  flex-shrink: 0;
 }
 
 .sourceItem {
-  flex: 1;
-  height: 64rpx;
-  border-radius: $radius-button;
+  height: 50rpx;
+  padding: 0 17rpx;
+  border-radius: 6rpx;
   @include flex-center;
-  transition: all $transition-fast;
+
+  &:active {
+    background: $color-bg-hover;
+  }
 }
 
 .sourceItemActive {
@@ -139,141 +352,318 @@
 }
 
 .sourceText {
-  font-size: $font-size-sm;
+  font-size: 20rpx;
+  font-weight: 700;
   color: $color-text-secondary;
+  white-space: nowrap;
 }
 
 .sourceTextActive {
   color: $color-text-inverse;
-  font-weight: $font-weight-semibold;
+}
+
+.resultCount {
+  flex-shrink: 0;
+  margin-left: 14rpx;
+  font-size: 20rpx;
+  color: $color-text-tertiary;
 }
 
 .list {
   flex: 1;
   min-height: 0;
-  padding: 0 $page-padding;
+  padding: 0 20rpx;
+}
+
+.listInner {
+  padding-bottom: 16rpx;
 }
 
 .item {
   display: flex;
   align-items: center;
-  padding: $spacing-md;
-  margin-bottom: $spacing-sm;
-  border-radius: $radius-md;
+  min-height: 112rpx;
+  margin-bottom: 10rpx;
+  padding: 14rpx;
+  box-sizing: border-box;
+  border: $border-hard solid $color-divider;
+  border-radius: $radius-lg;
   background: $color-bg-card;
-  transition: all $transition-fast;
+  transition: border-color $transition-fast, background $transition-fast, transform $transition-fast;
 
   &:active {
+    transform: scale(0.99);
     background: $color-bg-hover;
   }
+}
+
+.itemActive {
+  border-color: rgba(255, 107, 44, 0.82);
+  background:
+    linear-gradient(105deg, rgba(255, 107, 44, 0.13), transparent 58%),
+    $color-bg-card;
+}
+
+.exerciseIcon {
+  width: 76rpx;
+  height: 76rpx;
+  flex-shrink: 0;
+  border: $border-hard solid $color-divider;
+  border-radius: $radius-md;
+  @include flex-center;
+}
+
+.exerciseIconText {
+  font-size: 30rpx;
+  font-weight: 900;
 }
 
 .itemMain {
   flex: 1;
   min-width: 0;
+  margin-left: 14rpx;
 }
 
 .itemNameRow {
   display: flex;
   align-items: center;
+  min-width: 0;
 }
 
 .itemName {
-  flex: 1;
   min-width: 0;
-  display: block;
-  font-size: $font-size-md;
-  font-weight: $font-weight-medium;
+  overflow: hidden;
+  font-size: 27rpx;
+  font-weight: 800;
   color: $color-text-primary;
-  @include text-ellipsis;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.customTag,
+.configTag {
+  flex-shrink: 0;
+  height: 30rpx;
+  margin-left: 8rpx;
+  padding: 0 8rpx;
+  border-radius: 5rpx;
+  font-size: 16rpx;
+  line-height: 30rpx;
+}
+
+.customTag {
+  background: rgba(77, 141, 255, 0.13);
+  color: #6ea4ff;
+}
+
+.configTag {
+  background: $color-primary-soft;
+  color: $color-primary;
 }
 
 .itemMeta {
   display: flex;
   align-items: center;
-  margin-top: 8rpx;
+  min-width: 0;
+  margin-top: 9rpx;
 }
 
 .equipment {
-  margin-left: $spacing-sm;
-  font-size: $font-size-xs;
+  flex-shrink: 0;
+  margin-left: 8rpx;
+  font-size: 19rpx;
   color: $color-text-tertiary;
-  @include text-ellipsis;
+}
+
+.lastUsed {
+  flex: 1;
+  min-width: 0;
+  margin-left: 10rpx;
+  overflow: hidden;
+  font-size: 18rpx;
+  color: $color-text-disabled;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .check {
-  width: 56rpx;
-  height: 56rpx;
+  width: 52rpx;
+  height: 52rpx;
   flex-shrink: 0;
-  margin-left: $spacing-md;
-  border-radius: $radius-round;
-  border: 2rpx solid $color-border;
-  box-sizing: border-box;
+  margin-left: 12rpx;
+  border: $border-hard solid $color-border;
+  border-radius: 50%;
   @include flex-center;
-  transition: all $transition-fast;
 }
 
 .checkActive {
-  background: $color-primary;
   border-color: $color-primary;
+  background: $color-primary;
 }
 
 .checkText {
-  font-size: $font-size-sm;
-  font-weight: $font-weight-bold;
-  color: $color-text-inverse;
+  font-size: 25rpx;
+  font-weight: 800;
   line-height: 1;
-}
-
-.emptyTip {
-  padding: 96rpx 0;
-  @include flex-center;
-}
-
-.emptyText {
-  font-size: $font-size-sm;
   color: $color-text-tertiary;
 }
 
-.footer {
-  flex-shrink: 0;
-  padding: $spacing-md $page-padding calc(env(safe-area-inset-bottom) + 24rpx);
-  border-top: 2rpx solid $color-border;
+.checkTextActive {
+  color: $color-text-inverse;
 }
 
-/* 替换动作的单选模式提示 */
+.emptyTip {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  padding: 90rpx 30rpx;
+}
+
+.emptyMark {
+  width: 72rpx;
+  height: 72rpx;
+  margin-bottom: 18rpx;
+  border: $border-hard dashed $color-border;
+  border-radius: 50%;
+  font-size: 32rpx;
+  line-height: 68rpx;
+  text-align: center;
+  color: $color-text-tertiary;
+}
+
+.emptyTitle {
+  font-size: 27rpx;
+  font-weight: 800;
+  color: $color-text-secondary;
+}
+
+.emptyText {
+  margin-top: 9rpx;
+  font-size: 21rpx;
+  line-height: 1.6;
+  text-align: center;
+  color: $color-text-tertiary;
+}
+
+.selectedTray {
+  flex-shrink: 0;
+  padding: 12rpx 20rpx 13rpx;
+  border-top: $border-hard solid $color-divider;
+  background: rgba(255, 107, 44, 0.045);
+}
+
+.trayHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 9rpx;
+}
+
+.trayTitle {
+  font-size: 21rpx;
+  font-weight: 800;
+  color: $color-text-primary;
+}
+
+.trayHint {
+  font-size: 18rpx;
+  color: $color-text-tertiary;
+}
+
+.trayScroll {
+  width: 100%;
+  white-space: nowrap;
+}
+
+.trayChips {
+  display: inline-flex;
+}
+
+.trayChip {
+  flex-shrink: 0;
+  height: 50rpx;
+  margin-right: 8rpx;
+  padding: 0 14rpx;
+  border: 2rpx solid rgba(255, 107, 44, 0.28);
+  border-radius: $radius-sm;
+  background: $color-primary-soft;
+  @include flex-center;
+}
+
+.trayChipText {
+  font-size: 19rpx;
+  font-weight: 700;
+  color: $color-primary;
+  white-space: nowrap;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  min-height: 112rpx;
+  padding: 14rpx 20rpx calc(env(safe-area-inset-bottom) + 18rpx);
+  border-top: $border-hard solid $color-divider;
+  background: $color-bg-elevated;
+}
+
 .singleTip {
   display: block;
+  width: 100%;
   text-align: center;
-  font-size: $font-size-sm;
+  font-size: 23rpx;
+  color: $color-text-tertiary;
+}
+
+.footerSummary {
+  flex: 1;
+  min-width: 0;
+}
+
+.footerSummaryValue {
+  display: block;
+  font-size: 29rpx;
+  font-weight: 900;
+  color: $color-text-primary;
+}
+
+.footerSummaryHint {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 18rpx;
   color: $color-text-tertiary;
 }
 
 .confirm {
-  height: $button-height-lg;
-  border-radius: $radius-button;
+  min-width: 240rpx;
+  height: 86rpx;
+  margin-left: 16rpx;
+  padding: 0 28rpx;
+  box-sizing: border-box;
+  border-radius: $radius-hard-btn;
   background: $color-primary;
+  box-shadow: 0 6rpx 0 $color-hard-shadow-primary;
   @include flex-center;
-  transition: all $transition-base;
 
   &:active {
-    opacity: 0.9;
-    transform: scale(0.99);
+    transform: translateY(3rpx);
+    box-shadow: 0 3rpx 0 $color-hard-shadow-primary;
   }
 }
 
 .confirmDisabled {
-  opacity: 0.45;
+  opacity: 0.42;
+  box-shadow: none;
 }
 
 .confirmText {
-  font-size: $font-size-lg;
-  font-weight: $font-weight-semibold;
+  font-size: 27rpx;
+  font-weight: 900;
   color: $color-text-inverse;
   white-space: nowrap;
 }
 
-/* 变式弹层：盖在列表上方，选完「确定」才算选中这个动作 */
+/* ==================== 配置练法 ==================== */
 .variantMask {
   position: absolute;
   top: 0;
@@ -283,166 +673,269 @@
   z-index: 10;
   display: flex;
   align-items: flex-end;
+  border-radius: 28rpx 28rpx 0 0;
   background: $color-bg-mask;
-  border-radius: $radius-xl $radius-xl 0 0;
 }
 
 .variantSheet {
   width: 100%;
-  max-height: 80vh;
+  max-height: 86vh;
   display: flex;
   flex-direction: column;
-  box-sizing: border-box;
-  padding: $spacing-lg $page-padding calc(env(safe-area-inset-bottom) + 24rpx);
-  background: $color-bg-card;
-  border-radius: $radius-xl $radius-xl 0 0;
-  animation: slideUp $transition-base;
   overflow: hidden;
-}
-
-/* 选项多的时候在弹层内部滚动（小程序 view 的 overflow 不可靠，用 ScrollView） */
-.variantScroll {
-  flex: 1;
-  min-height: 0;
-  box-sizing: border-box;
+  border-top: $border-hard solid $color-border;
+  border-radius: 28rpx 28rpx 0 0;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(255, 107, 44, 0.11), transparent 34%),
+    $color-bg-card;
+  animation: slideUp $transition-base;
 }
 
 .variantHead {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  margin-bottom: $spacing-md;
+  flex-shrink: 0;
+  padding: 16rpx 24rpx 13rpx;
 }
 
-/* 标题 + 器械名称并排：器械名称吃掉剩余宽度，紧贴在动作名右边 */
-.variantHeadMain {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  margin-right: $spacing-sm;
+.variantKicker {
+  display: block;
+  font-size: 17rpx;
+  font-weight: 900;
+  letter-spacing: 4rpx;
+  color: $color-primary;
 }
 
 .variantTitle {
-  flex-shrink: 0;
-  max-width: 50%;
-  font-size: 37rpx;
-  line-height: 1.2;
-  font-weight: $font-weight-semibold;
+  display: block;
+  margin-top: 7rpx;
+  font-size: 40rpx;
+  font-weight: 900;
+  letter-spacing: -1rpx;
   color: $color-text-primary;
+}
+
+.variantStep {
+  flex-shrink: 0;
+  margin-top: 5rpx;
+  padding: 8rpx 13rpx;
+  border: $border-hard solid $color-divider;
+  border-radius: $radius-sm;
+  background: $color-bg-hover;
+  font-size: 18rpx;
+  font-weight: 700;
+  color: $color-text-tertiary;
+}
+
+.variantExercise {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin: 0 24rpx 18rpx;
+  padding: 14rpx;
+  border: $border-hard solid rgba(255, 107, 44, 0.4);
+  border-radius: $radius-lg;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(255, 107, 44, 0.16), transparent 38%),
+    $color-bg-input;
+}
+
+.variantExerciseIcon {
+  width: 78rpx;
+  height: 78rpx;
+  flex-shrink: 0;
+  border: $border-hard solid $color-divider;
+  border-radius: $radius-md;
+  @include flex-center;
+}
+
+.variantExerciseIconText {
+  font-size: 31rpx;
+  font-weight: 900;
+}
+
+.variantExerciseMain {
+  flex: 1;
+  min-width: 0;
+  margin-left: 15rpx;
+}
+
+.variantExerciseName {
+  display: block;
   overflow: hidden;
+  font-size: 28rpx;
+  font-weight: 900;
+  color: $color-text-primary;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.variantHeadInput {
-  flex: 1;
-  min-width: 0;
-  height: 60rpx;
-  margin-left: $spacing-md;
-  padding: 0 $spacing-sm;
-  box-sizing: border-box;
-  align-self: center;
-  border-radius: $radius-sm;
-  background: $color-bg-input;
-  font-size: $font-size-xs;
-  color: $color-text-primary;
+.variantExerciseMeta {
+  display: flex;
+  align-items: center;
+  margin-top: 9rpx;
 }
 
-.variantClose {
-  width: 56rpx;
-  height: 56rpx;
-  @include flex-center;
-}
-
-.variantCloseText {
-  font-size: $font-size-md;
+.variantEquipment {
+  margin-left: 9rpx;
+  font-size: 19rpx;
   color: $color-text-tertiary;
 }
 
-.variantRow {
-  margin-bottom: $spacing-md;
+.variantRemembered {
+  flex-shrink: 0;
+  margin-left: 12rpx;
+  padding: 6rpx 10rpx;
+  border-radius: 6rpx;
+  background: rgba(52, 211, 153, 0.12);
+  font-size: 17rpx;
+  font-weight: 800;
+  color: #55d6a7;
+}
+
+.variantScroll {
+  flex: 1;
+  min-height: 0;
+  padding: 0 24rpx;
+  box-sizing: border-box;
+}
+
+.variantInputBlock {
+  margin-bottom: 20rpx;
+}
+
+.variantInputLabel {
+  display: block;
+  margin-bottom: 9rpx;
+  font-size: 20rpx;
+  font-weight: 700;
+  color: $color-text-tertiary;
+}
+
+.variantInput {
+  width: 100%;
+  height: 76rpx;
+  padding: 0 18rpx;
+  box-sizing: border-box;
+  border: $border-hard solid $color-divider;
+  border-radius: $radius-md;
+  background: $color-bg-input;
+  font-size: 24rpx;
+  color: $color-text-primary;
+}
+
+.variantGroup {
+  margin-bottom: 20rpx;
+}
+
+.variantGroupHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 9rpx;
 }
 
 .variantLabel {
-  display: block;
-  margin-bottom: $spacing-sm;
-  font-size: $font-size-xs;
+  font-size: 23rpx;
+  font-weight: 800;
+  color: $color-text-primary;
+}
+
+.variantHint {
+  font-size: 18rpx;
   color: $color-text-tertiary;
 }
 
 .variantOptions {
   display: flex;
   flex-wrap: wrap;
+  gap: 9rpx;
 }
 
-.variantChip {
-  height: 64rpx;
-  padding: 0 28rpx;
-  margin: 0 $spacing-sm $spacing-sm 0;
-  border-radius: $radius-button;
-  border: 2rpx solid $color-border;
+.variantOption {
+  min-width: 170rpx;
+  height: 72rpx;
+  flex: 1;
+  padding: 0 14rpx;
+  box-sizing: border-box;
+  border: $border-hard solid $color-border;
+  border-radius: $radius-md;
+  background: $color-bg-input;
   @include flex-center;
-  transition: all $transition-fast;
 }
 
-.variantChipActive {
+.variantOptionActive {
   border-color: $color-primary;
   background: $color-primary-soft;
 }
 
-.variantChipText {
-  font-size: $font-size-sm;
-  color: $color-text-secondary;
-  white-space: nowrap;
-}
-
-.variantChipTextActive {
+.variantCheck {
+  margin-right: 6rpx;
+  font-size: 19rpx;
+  font-weight: 900;
   color: $color-primary;
-  font-weight: $font-weight-semibold;
 }
 
-/* 写死的变式：灰色、点不动，只是让用户看 */
-.variantChipLocked {
-  border-color: $color-border;
+.variantOptionText {
+  font-size: 22rpx;
+  font-weight: 700;
+  color: $color-text-secondary;
+}
+
+.variantOptionTextActive {
+  color: $color-primary;
+}
+
+.variantOptionLocked {
   border-style: dashed;
   background: $color-bg-hover;
 }
 
-.variantChipTextLocked {
+.variantOptionTextLocked {
   color: $color-text-tertiary;
 }
 
-.variantHint {
-  display: block;
-  margin: $spacing-xs 0 $spacing-md;
-  font-size: $font-size-sm;
-  color: $color-text-tertiary;
+.variantNote {
+  margin: 3rpx 0 18rpx;
+  padding: 14rpx 16rpx;
+  border-left: 5rpx solid $color-primary;
+  border-radius: 0 $radius-sm $radius-sm 0;
+  background: $color-primary-soft;
+  font-size: 19rpx;
+  line-height: 1.6;
+  color: $color-text-secondary;
 }
 
 .variantActions {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: $spacing-sm;
+  flex-shrink: 0;
+  padding: 14rpx 24rpx calc(env(safe-area-inset-bottom) + 18rpx);
+  border-top: $border-hard solid $color-divider;
+  background: $color-bg-elevated;
 }
 
 .variantRemove {
-  padding: $spacing-sm 0;
-  font-size: $font-size-sm;
+  padding: 14rpx 0;
+  font-size: 22rpx;
   color: $color-text-tertiary;
 }
 
 .variantConfirm {
-  height: 88rpx;
-  padding: 0 64rpx;
-  border-radius: $radius-button;
+  height: 80rpx;
+  min-width: 246rpx;
+  padding: 0 32rpx;
+  box-sizing: border-box;
+  border-radius: $radius-hard-btn;
   background: $color-primary;
+  box-shadow: 0 5rpx 0 $color-hard-shadow-primary;
   @include flex-center;
 }
 
 .variantConfirmText {
-  font-size: $font-size-md;
-  font-weight: $font-weight-semibold;
+  font-size: 26rpx;
+  font-weight: 900;
   color: $color-text-inverse;
 }
