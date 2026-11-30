@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Input, ScrollView } from '@tarojs/components';
+import dayjs from 'dayjs';
 import classnames from 'classnames';
 import type { Exercise, ExerciseVariants, MuscleGroup } from '@/types';
 import {
@@ -180,11 +181,13 @@ const ExercisePicker: React.FC<ExercisePickerProps> = ({
     const usage = new Map<string, string>();
     const recent: RecentPick[] = [];
     const seen = new Set<string>();
+    const weekStart = dayjs().subtract(6, 'day').startOf('day').valueOf();
     const add = (
       exerciseId: string,
       equipmentName: string | undefined,
       variants: ExerciseVariants | undefined,
-      lastText: string
+      lastText: string,
+      includeRecent = true
     ) => {
       const equipmentRow = equipmentName
         ? equipmentRows.find(
@@ -197,7 +200,7 @@ const ExercisePicker: React.FC<ExercisePickerProps> = ({
       if (!exercise) return;
       const key = pickKeyOf(exerciseId, equipmentName);
       if (!usage.has(key)) usage.set(key, lastText);
-      if (seen.has(key)) return;
+      if (!includeRecent || seen.has(key)) return;
       seen.add(key);
       recent.push({ exercise, variants, equipmentName, lastText });
     };
@@ -205,12 +208,18 @@ const ExercisePicker: React.FC<ExercisePickerProps> = ({
     [...sessions]
       .sort((a, b) => (b.endedAt ?? b.startedAt) - (a.endedAt ?? a.startedAt))
       .forEach((session) => {
+        if (session.status === 'active') return;
+        const includeRecent =
+          (session.endedAt ?? session.startedAt) >= weekStart;
         session.exercises.forEach((item) => {
+          const text = setUsageText(item.sets);
+          if (!text) return;
           add(
             item.exerciseId,
             item.equipmentName,
             item.variants,
-            setUsageText(item.sets) || '最近练过'
+            text,
+            includeRecent
           );
         });
       });
@@ -224,7 +233,7 @@ const ExercisePicker: React.FC<ExercisePickerProps> = ({
             ((item.targetDurationMin ?? 0) > 0
               ? `计划 ${item.targetDurationMin} 分钟`
               : '计划中');
-          add(item.exerciseId, item.equipmentName, item.variants, text);
+          add(item.exerciseId, item.equipmentName, item.variants, text, false);
         });
       });
 
@@ -266,8 +275,7 @@ const ExercisePicker: React.FC<ExercisePickerProps> = ({
           muscle === 'all' || matchesMuscleFilter(item.exercise, muscle);
         const matchText = !text || item.exercise.name.includes(text);
         return matchMuscle && matchText;
-      })
-      .slice(0, 3);
+      });
   }, [keyword, muscle, recentPool]);
 
   /** 自定义那一栏的角标数字（跟着肌群筛选走，搜索不缩） */
@@ -524,7 +532,9 @@ const ExercisePicker: React.FC<ExercisePickerProps> = ({
           <>
             <View className={styles.miniSectionHead}>
               <Text className={styles.miniSectionTitle}>最近使用</Text>
-              <Text className={styles.miniSectionHint}>按上次练法带入</Text>
+              <Text className={styles.miniSectionHint}>
+                {`最近 7 天 · ${visibleRecent.length} 个 · 左右滑动`}
+              </Text>
             </View>
             <ScrollView scrollX className={styles.recentScroll}>
               <View className={styles.recentRow}>
