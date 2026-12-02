@@ -1,0 +1,50 @@
+@use '@/styles/variables.scss' as *;
+
+.wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8rpx;
+  margin-top: 8rpx;
+}
+
+.wrapCompact {
+  margin-top: 6rpx;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  padding: 4rpx 10rpx;
+  border-radius: $radius-round;
+}
+
+.statusDot {
+  width: 9rpx;
+  height: 9rpx;
+  border-radius: 50%;
+}
+
+.statusText {
+  margin-left: 6rpx;
+  font-size: 18rpx;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.issue {
+  padding: 4rpx 10rpx;
+  border-radius: $radius-sm;
+  background: rgba(251, 191, 36, 0.12);
+  font-size: 18rpx;
+  line-height: 1.2;
+  color: $color-warning;
+}
+
+.note {
+  width: 100%;
+  font-size: 19rpx;
+  line-height: 1.5;
+  color: $color-text-secondary;
+  word-break: break-all;
+}

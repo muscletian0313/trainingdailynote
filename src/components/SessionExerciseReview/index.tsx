@@ -5,13 +5,12 @@ import {
   DISCOMFORT_OPTIONS,
   MUSCLE_FEEL_OPTIONS,
   NEXT_ADJUSTMENT_OPTIONS,
-  SET_EFFORT_OPTIONS,
-  SET_ISSUE_OPTIONS,
   STABILITY_OPTIONS,
   getFeelOption
 } from '@/constants';
 import { exerciseMuscleTag, getExerciseById } from '@/store/useExerciseStore';
 import MuscleTag from '@/components/MuscleTag';
+import SetFeedbackSummary from '@/components/SetFeedbackSummary';
 import { useProfileStore } from '@/store/useProfileStore';
 import { variantBadges } from '@/data/exerciseVariants';
 import { formatSetWeight, withAlpha } from '@/utils/format';
@@ -171,16 +170,6 @@ const SessionExerciseReview: React.FC<SessionExerciseReviewProps> = ({
                 </View>
               ) : item.sets.length ? (
                 item.sets.map((set, setIndex) => {
-                  const effort = SET_EFFORT_OPTIONS.find(
-                    (option) => option.value === set.effort
-                  );
-                  const issues = (set.issues ?? [])
-                    .map(
-                      (issue) =>
-                        SET_ISSUE_OPTIONS.find((option) => option.value === issue)?.label
-                    )
-                    .filter((value): value is string => Boolean(value));
-                  const hasFeedback = Boolean(effort || issues.length || set.note?.trim());
                   return (
                     <View key={`${item.key}-${setIndex}`} className={styles.setBlock}>
                       <View
@@ -224,24 +213,9 @@ const SessionExerciseReview: React.FC<SessionExerciseReviewProps> = ({
                           </Text>
                         ) : null}
                       </View>
-                      {hasFeedback ? (
-                        <View className={styles.setFeedback}>
-                          {effort ? (
-                            <Text
-                              className={styles.setFeedbackStatus}
-                              style={{ color: effort.color }}
-                            >
-                              本组 {effort.label}
-                            </Text>
-                          ) : null}
-                          {issues.length ? (
-                            <Text className={styles.setFeedbackIssues}>
-                              问题：{issues.join(' · ')}
-                            </Text>
-                          ) : null}
-                          {set.note?.trim() ? (
-                            <Text className={styles.setFeedbackNote}>备注：{set.note}</Text>
-                          ) : null}
+                      {set.done ? (
+                        <View className={styles.setFeedbackWrap}>
+                          <SetFeedbackSummary set={set} />
                         </View>
                       ) : null}
                     </View>

@@ -140,11 +140,20 @@
   border-color: $color-primary;
 }
 
+.doneStatus {
+  box-shadow: 0 0 0 4rpx rgba(255, 255, 255, 0.05);
+}
+
 .doneText {
   font-size: $font-size-md;
   font-weight: $font-weight-bold;
   color: $color-text-inverse;
   line-height: 1;
+}
+
+.doneStatusText {
+  font-size: 22rpx;
+  font-weight: 900;
 }
 
 .remove {
@@ -215,9 +224,26 @@
 
 .checkCollapse {
   flex-shrink: 0;
-  margin-left: $spacing-sm;
   font-size: 20rpx;
   color: $color-text-tertiary;
+}
+
+.checkSwitchWrap {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 2rpx;
+  margin-left: 10rpx;
+  padding: 3rpx 5rpx 3rpx 10rpx;
+  border: 2rpx solid $color-border;
+  border-radius: $radius-round;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.checkSwitchLabel {
+  font-size: 18rpx;
+  color: $color-text-tertiary;
+  white-space: nowrap;
 }
 
 .checkFeelRow {
@@ -273,7 +299,8 @@
 
 .checkTools {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
   margin-top: 12rpx;
 }
 
@@ -360,4 +387,33 @@
   font-size: 19rpx;
   font-weight: 700;
   color: $color-primary;
+}
+
+.checkOffSheet {
+  display: flex;
+  align-items: center;
+  margin-top: 10rpx;
+  padding: 12rpx 16rpx;
+  border: 2rpx solid $color-border;
+  border-radius: $radius-sm;
+  background: $color-surface-weak;
+}
+
+.checkOffMain {
+  flex: 1;
+  min-width: 0;
+}
+
+.checkOffTitle {
+  display: block;
+  font-size: 20rpx;
+  font-weight: 800;
+  color: $color-text-secondary;
+}
+
+.checkOffHint {
+  display: block;
+  margin-top: 2rpx;
+  font-size: 18rpx;
+  color: $color-text-tertiary;
 }

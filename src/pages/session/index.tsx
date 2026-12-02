@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Input, ScrollView, Switch, Textarea } from '@tarojs/components';
+import { View, Text, Input, ScrollView, Textarea } from '@tarojs/components';
 import Taro, { pageScrollTo, useReady, useRouter, useDidShow } from '@tarojs/taro';
 import dayjs from 'dayjs';
 import {
@@ -142,7 +142,6 @@ const SessionPage: React.FC = () => {
   const updateSetInActive = useSessionStore((state) => state.updateSetInActive);
   const toggleSetDone = useSessionStore((state) => state.toggleSetDone);
   const profile = useProfileStore((state) => state.profile);
-  const updateProfile = useProfileStore((state) => state.updateProfile);
 
   const router = useRouter();
   /** 点「继续训练」进来才定位到在做的那组；刚开练第一次进来停在页面顶部 */
@@ -1173,9 +1172,6 @@ const SessionPage: React.FC = () => {
           // 当前正在进行的动作：展开 + 橙色边框；排序模式下全部折叠
           const isCurrent = exercise.key === currentKey && !moveMode;
           const doneCount = exercise.sets.filter((set) => set.done).length;
-          const feedbackCount = exercise.sets.filter(
-            (set) => set.done && (set.effort || set.issues?.length || set.note?.trim())
-          ).length;
           const finished = isExerciseFinished(exercise);
           const autoSummary = finished ? summarizeExerciseSets(exercise) : null;
           const assist = isAssistExercise(exercise.exerciseId);
@@ -1527,23 +1523,6 @@ const SessionPage: React.FC = () => {
                 </>
               ) : (
                 <>
-                  <View className={styles.setFeedbackBar}>
-                    <View className={styles.setFeedbackInfo}>
-                      <Text className={styles.setFeedbackTitle}>组后反馈</Text>
-                      <Text className={styles.setFeedbackHint}>
-                        已记录 {feedbackCount}/{exercise.sets.length} 组 · 完成后查看训练复盘
-                      </Text>
-                    </View>
-                    <Switch
-                      checked={profile.feelNotePromptEnabled}
-                      color="#ff6b2c"
-                      onChange={(event) =>
-                        updateProfile({
-                          feelNotePromptEnabled: event.detail.value
-                        })
-                      }
-                    />
-                  </View>
                   <View className={styles.setHead}>
                     <Text className={styles.headIndex}>组</Text>
                     <Text className={styles.headWeight}>

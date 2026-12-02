@@ -286,35 +286,8 @@
   color: $color-error;
 }
 
-/* 用户在每组 ACTION CHECK 中留下的状态、问题和备注 */
-.setFeedback {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  margin: 8rpx 0 0 calc(104rpx + 12rpx);
-  padding: 9rpx 12rpx;
-  border-radius: $radius-sm;
-  background: $color-surface-weak;
-}
-
-.setFeedbackStatus {
-  margin-right: 10rpx;
-  font-size: 19rpx;
-  font-weight: 800;
-}
-
-.setFeedbackIssues {
-  margin-right: 10rpx;
-  font-size: 19rpx;
-  color: $color-warning;
-}
-
-.setFeedbackNote {
-  width: 100%;
-  margin-top: 4rpx;
-  font-size: 19rpx;
-  line-height: 1.5;
-  color: $color-text-secondary;
+.setFeedbackWrap {
+  margin-left: calc(104rpx + 12rpx);
 }
 
 .cardioExtra {
