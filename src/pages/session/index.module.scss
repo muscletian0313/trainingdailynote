@@ -1259,83 +1259,202 @@
 /* 训练心得：每个动作做完后选感受 */
 .feelBox {
   margin-top: $spacing-md;
-  padding: $spacing-md;
-  border-radius: $radius-md;
-  background: rgba(255, 107, 44, 0.08);
-  border: 2rpx solid rgba(255, 107, 44, 0.32);
+  padding: $spacing-lg;
+  border-radius: $radius-lg;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(255, 107, 44, 0.16), transparent 38%),
+    $color-bg-input;
+  border: 2rpx solid rgba(255, 107, 44, 0.34);
+}
+
+.settleHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: $spacing-sm;
+}
+
+.settleKicker {
+  display: block;
+  font-size: 17rpx;
+  font-weight: 900;
+  letter-spacing: 3rpx;
+  color: $color-primary;
+}
+
+.settleState {
+  flex-shrink: 0;
+  padding: 5rpx 10rpx;
+  border-radius: $radius-sm;
+  background: $color-bg-hover;
+  font-size: 18rpx;
+  color: $color-text-tertiary;
 }
 
 .feelTitle {
   display: block;
-  font-size: $font-size-sm;
-  font-weight: $font-weight-semibold;
+  margin-top: 5rpx;
+  font-size: 31rpx;
+  font-weight: 900;
   color: $color-text-primary;
 }
 
 .feelRow {
   display: flex;
-  align-items: stretch;
-  margin-top: $spacing-sm;
+  gap: 9rpx;
+  margin-top: $spacing-md;
 }
 
-.choiceBlock {
-  margin-top: $spacing-sm;
+.feelItem {
+  flex: 1;
+  min-width: 0;
+  min-height: 124rpx;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  padding: 12rpx 6rpx;
+  box-sizing: border-box;
+  border: 2rpx solid $color-border;
+  border-radius: $radius-md;
+  background: $color-bg-card;
+  transition: border-color $transition-fast, background $transition-fast;
+
+  &:active {
+    transform: scale(0.98);
+  }
 }
 
-.choiceLabel {
-  display: block;
-  margin-bottom: 8rpx;
-  font-size: $font-size-xs;
+.feelItemOn {
+  background: $color-primary-soft;
+}
+
+.feelEmoji {
+  font-size: 24rpx;
+  line-height: 1;
+}
+
+.feelLabel {
+  margin-top: 7rpx;
+  font-size: 24rpx;
+  font-weight: 800;
+  color: $color-text-secondary;
+  white-space: nowrap;
+}
+
+.feelDesc {
+  margin-top: 5rpx;
+  font-size: 17rpx;
+  line-height: 1.35;
+  text-align: center;
   color: $color-text-tertiary;
 }
 
-.choiceRow {
+.quickFlags {
   display: flex;
-  flex-wrap: wrap;
+  gap: 8rpx;
+  margin-top: 14rpx;
 }
 
-.choiceChip {
-  margin-right: 8rpx;
-  margin-bottom: 8rpx;
-  padding: 6rpx 16rpx;
+.quickFlag {
+  flex: 1;
+  height: 58rpx;
   border: 2rpx solid $color-border;
   border-radius: $radius-sm;
-  background: $color-bg-input;
-  font-size: $font-size-xs;
+  background: $color-bg-card;
+  text-align: center;
+  font-size: 19rpx;
+  line-height: 54rpx;
   color: $color-text-secondary;
 }
 
-.choiceChipOn {
-  border-color: $color-primary;
-  background: $color-primary-soft;
-  font-weight: 700;
-  color: $color-primary;
+.quickFlagOn {
+  border-color: rgba(52, 211, 153, 0.55);
+  background: rgba(52, 211, 153, 0.12);
+  color: #60d9aa;
 }
 
-/* 有氧可以不打分，直接跳过 */
-.feelSkip {
-  display: block;
-  margin-top: $spacing-sm;
-  font-size: $font-size-xs;
+.quickFlagWarn {
+  border-color: rgba(251, 191, 36, 0.55);
+  background: rgba(251, 191, 36, 0.12);
+  color: $color-warning;
+}
+
+.quickFlagDanger {
+  border-color: rgba(248, 113, 113, 0.55);
+  background: rgba(248, 113, 113, 0.12);
+  color: #f87171;
+}
+
+.adjustBlock {
+  display: flex;
+  align-items: center;
+  margin-top: 14rpx;
+}
+
+.adjustLabel {
+  width: 64rpx;
+  flex-shrink: 0;
+  font-size: 20rpx;
+  font-weight: 700;
   color: $color-text-tertiary;
-  text-align: right;
+}
+
+.adjustOptions {
+  flex: 1;
+  display: flex;
+  gap: 7rpx;
+}
+
+.adjustChip {
+  flex: 1;
+  height: 58rpx;
+  border: 2rpx solid $color-border;
+  border-radius: $radius-sm;
+  background: $color-bg-card;
+  text-align: center;
+  font-size: 19rpx;
+  line-height: 54rpx;
+  color: $color-text-secondary;
+}
+
+.adjustChipOn {
+  border-color: $color-primary;
+  background: $color-primary-soft;
+  color: $color-primary;
+  font-weight: 700;
+}
+
+.settleActions {
+  display: flex;
+  align-items: center;
+  margin-top: $spacing-md;
+}
+
+.settleNoteToggle {
+  flex: 1;
+  font-size: 20rpx;
+  color: $color-text-tertiary;
 }
 
 .feelDone {
-  height: 64rpx;
-  margin-top: $spacing-sm;
-  border-radius: $radius-sm;
+  min-width: 220rpx;
+  height: 68rpx;
+  margin-top: 0;
+  padding: 0 22rpx;
+  box-sizing: border-box;
+  border-radius: $radius-hard-btn;
   background: $color-primary;
+  box-shadow: 0 4rpx 0 $color-hard-shadow-primary;
   @include flex-center;
 }
 
 .feelDoneText {
-  font-size: $font-size-sm;
-  font-weight: 800;
+  font-size: 23rpx;
+  font-weight: 900;
   color: $color-text-inverse;
 }
 
-/* 选填备注：记动作变形 / 哪里没夹住这类细节 */
 .feelNoteInput {
   width: 100%;
   box-sizing: border-box;
@@ -1343,44 +1462,13 @@
   margin-top: $spacing-sm;
   padding: $spacing-sm $spacing-md;
   border-radius: $radius-sm;
-  background: $color-bg-input;
+  background: $color-bg-card;
+  border: 2rpx solid $color-divider;
   font-size: $font-size-xs;
   line-height: 1.5;
   color: $color-text-primary;
 }
 
-/* 红绿灯三选一：未选中是彩色圆环，选中是实心圆 */
-.feelItem {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 8rpx 0;
-
-  &:active {
-    opacity: 0.8;
-  }
-}
-
-.feelDot {
-  width: 40rpx;
-  height: 40rpx;
-  border-radius: 50%;
-  border: 4rpx solid transparent;
-  box-sizing: border-box;
-  transition: background 0.18s ease, transform 0.18s ease;
-}
-
-.feelLabel {
-  margin-left: 12rpx;
-  font-size: $font-size-sm;
-  color: $color-text-tertiary;
-  white-space: nowrap;
-  transition: color 0.18s ease;
-}
-
-/* 结束训练：训练心得评分弹窗 */
 .resultMask {
   position: fixed;
   top: 0;

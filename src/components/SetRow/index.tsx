@@ -50,16 +50,14 @@ const SetRow: React.FC<SetRowProps> = ({
 
   const [weightText, setWeightText] = useState(() => toText(set));
   const [repsText, setRepsText] = useState(set.reps ? String(set.reps) : '');
-  const [issuesOpen, setIssuesOpen] = useState(false);
-  const [noteOpen, setNoteOpen] = useState(false);
+  const [detailOpen, setDetailOpen] = useState(false);
   const [noteText, setNoteText] = useState(set.note ?? '');
 
   useEffect(() => {
     setWeightText(toText(set));
     setRepsText(set.reps ? String(set.reps) : '');
     setNoteText(set.note ?? '');
-    setIssuesOpen(false);
-    setNoteOpen(false);
+    setDetailOpen(false);
     // 仅在切换不同的组时重置输入内容
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [set.id]);
@@ -136,8 +134,16 @@ const SetRow: React.FC<SetRowProps> = ({
 
       {set.done && feedbackEnabled ? (
         <View className={styles.feedback}>
+          <View className={styles.feedbackHead}>
+            <Text className={styles.feedbackLabel}>本组感觉</Text>
+            <Text
+              className={classnames(styles.detailLink, detailOpen && styles.detailLinkOn)}
+              onClick={() => setDetailOpen((value) => !value)}
+            >
+              {issueValues.length || noteText.trim() ? '已记录 · 细节' : '更多细节 +'}
+            </Text>
+          </View>
           <View className={styles.effortRow}>
-            <Text className={styles.feedbackLabel}>这组感觉</Text>
             {SET_EFFORT_OPTIONS.map((option) => {
               const active = set.effort === option.value;
               return (
@@ -165,30 +171,7 @@ const SetRow: React.FC<SetRowProps> = ({
             })}
           </View>
 
-          <View className={styles.feedbackLinks}>
-            <Text
-              className={classnames(styles.feedbackLink, issuesOpen && styles.feedbackLinkOn)}
-              onClick={() => setIssuesOpen((value) => !value)}
-            >
-              标记问题
-            </Text>
-            <Text
-              className={classnames(styles.feedbackLink, noteOpen && styles.feedbackLinkOn)}
-              onClick={() => setNoteOpen((value) => !value)}
-            >
-              备注
-            </Text>
-            {issueValues.length ? (
-              <Text className={styles.feedbackSummary}>
-                {issueValues
-                  .map((value) => SET_ISSUE_OPTIONS.find((item) => item.value === value)?.label)
-                  .filter(Boolean)
-                  .join(' · ')}
-              </Text>
-            ) : null}
-          </View>
-
-          {issuesOpen ? (
+          {detailOpen ? (
             <View className={styles.issueRow}>
               {SET_ISSUE_OPTIONS.map((option) => {
                 const active = issueValues.includes(option.value);
@@ -205,7 +188,7 @@ const SetRow: React.FC<SetRowProps> = ({
             </View>
           ) : null}
 
-          {noteOpen ? (
+          {detailOpen ? (
             <Input
               className={styles.noteInput}
               value={noteText}

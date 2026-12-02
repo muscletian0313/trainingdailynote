@@ -14,12 +14,8 @@ import {
 } from '@/utils/taro';
 import classnames from 'classnames';
 import {
-  DISCOMFORT_OPTIONS,
   FEEL_OPTIONS,
-  MUSCLE_FEEL_OPTIONS,
-  NEXT_ADJUSTMENT_OPTIONS,
   REST_OPTIONS,
-  STABILITY_OPTIONS,
   cardioFieldsOf,
   equipmentNamePlaceholder,
   getFeelOption,
@@ -75,46 +71,18 @@ interface RestState {
 /** 多久没操作页面就提醒一次（毫秒） */
 const IDLE_ALERT_MS = 10 * 60 * 1000;
 
+const SETTLE_ADJUSTMENTS = [
+  { value: 'decrease', label: '减重' },
+  { value: 'keep', label: '保持' },
+  { value: 'increase', label: '加重' },
+  { value: 'replace', label: '换动作' }
+] as const;
+
 /** 改完某组后浮出的「应用到后续组」卡片 */
 interface ApplyTip {
   exerciseKey: string;
   sourceId: string;
   targetIds: string[];
-}
-
-interface ChoiceOption {
-  value: string;
-  label: string;
-  color?: string;
-}
-
-interface ChoiceRowProps<T extends string> {
-  label: string;
-  value?: T;
-  options: ChoiceOption[];
-  onChange: (value: T) => void;
-}
-
-function ChoiceRow<T extends string>({ label, value, options, onChange }: ChoiceRowProps<T>) {
-  return (
-    <View className={styles.choiceBlock}>
-      <Text className={styles.choiceLabel}>{label}</Text>
-      <View className={styles.choiceRow}>
-        {options.map((option) => {
-          const active = option.value === value;
-          return (
-            <Text
-              key={option.value}
-              className={classnames(styles.choiceChip, active && styles.choiceChipOn)}
-              onClick={() => onChange(option.value as T)}
-            >
-              {option.label}
-            </Text>
-          );
-        })}
-      </View>
-    </View>
-  );
 }
 
 const SessionPage: React.FC = () => {
@@ -202,6 +170,8 @@ const SessionPage: React.FC = () => {
   const [noteDraft, setNoteDraft] = useState('');
   /** 变式标签展开状态：默认只显示一行，多的收成「+N」 */
   const [tagExpanded, setTagExpanded] = useState<Record<string, boolean>>({});
+  /** 动作结算备注默认收起，需要时再展开 */
+  const [settleNoteOpen, setSettleNoteOpen] = useState<Record<string, boolean>>({});
   /** 最近一次操作时间（触摸页面即刷新），用 ref 避免每秒重渲染 */
   const lastActiveAt = useRef(Date.now());
   /** 暂停中不计入「没操作」，用 ref 供定时器读取最新值 */
@@ -1583,95 +1553,153 @@ const SessionPage: React.FC = () => {
               {/* 动作做完后：选择本次感受，选完自动进入下一个动作（有氧可以跳过） */}
               {finished ? (
                 <View className={styles.feelBox}>
-                  <Text className={styles.feelTitle}>
-                    动作结算 · {exercise.feel ? '可继续补充或修改' : '留下本次感受'}
-                  </Text>
+                  <View className={styles.settleHead}>
+                    <View>
+                      <Text className={styles.settleKicker}>ACTION CHECK</Text>
+                      <Text className={styles.feelTitle}>这次练得怎么样？</Text>
+                    </View>
+                    <Text className={styles.settleState}>
+                      {exercise.feel ? '已记录' : '一步完成'}
+                    </Text>
+                  </View>
+
                   <View className={styles.feelRow}>
                     {FEEL_OPTIONS.map((option) => {
                       const on = exercise.feel === option.value;
                       return (
                         <View
                           key={option.value}
-                          className={styles.feelItem}
+                          className={classnames(styles.feelItem, on && styles.feelItemOn)}
+                          style={on ? { borderColor: option.color } : undefined}
                           onClick={(event) => {
                             event.stopPropagation();
                             handleFeel(exercise.key, option.value);
                           }}
                         >
-                          <View
-                            className={styles.feelDot}
-                            style={{
-                              borderColor: option.color,
-                              backgroundColor: on ? option.color : 'transparent'
-                            }}
-                          />
+                          <Text className={styles.feelEmoji}>{option.emoji}</Text>
                           <Text
                             className={styles.feelLabel}
                             style={on ? { color: option.color } : undefined}
                           >
                             {option.label}
                           </Text>
+                          <Text className={styles.feelDesc}>{option.desc}</Text>
                         </View>
                       );
                     })}
                   </View>
 
-                  <ChoiceRow
-                    label="目标刺激"
-                    value={exercise.muscleFeel}
-                    options={MUSCLE_FEEL_OPTIONS}
-                    onChange={(value) =>
-                      patchExerciseInActive(exercise.key, { muscleFeel: value })
-                    }
-                  />
-                  <ChoiceRow
-                    label="动作稳定性"
-                    value={exercise.stability}
-                    options={STABILITY_OPTIONS}
-                    onChange={(value) =>
-                      patchExerciseInActive(exercise.key, { stability: value })
-                    }
-                  />
-                  <ChoiceRow
-                    label="身体不适"
-                    value={exercise.discomfort}
-                    options={DISCOMFORT_OPTIONS}
-                    onChange={(value) =>
-                      patchExerciseInActive(exercise.key, { discomfort: value })
-                    }
-                  />
-                  <ChoiceRow
-                    label="下次调整"
-                    value={exercise.nextAdjustment}
-                    options={NEXT_ADJUSTMENT_OPTIONS}
-                    onChange={(value) =>
-                      patchExerciseInActive(exercise.key, { nextAdjustment: value })
-                    }
-                  />
-
-                  {/* 选填备注：记下动作变形、哪里没夹住这类细节 */}
-                  <Textarea
-                    className={styles.feelNoteInput}
-                    value={exercise.feelNote ?? ''}
-                    maxlength={100}
-                    autoHeight
-                    placeholder="选填：例如第三组第7个、第四组第5个动作变形，肘没夹住"
-                    placeholderStyle="color:#4a4a55"
-                    onInput={(event) =>
-                      patchExerciseInActive(exercise.key, { feelNote: event.detail.value })
-                    }
-                  />
-                  <View
-                    className={styles.feelDone}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      setFocusKey(null);
-                    }}
-                  >
-                    <Text className={styles.feelDoneText}>
-                      {isCardio ? '完成记录' : '完成动作记录'}
+                  <View className={styles.quickFlags}>
+                    <Text
+                      className={classnames(
+                        styles.quickFlag,
+                        (exercise.muscleFeel === 'good' || exercise.muscleFeel === 'strong') &&
+                          styles.quickFlagOn
+                      )}
+                      onClick={() =>
+                        patchExerciseInActive(exercise.key, {
+                          muscleFeel:
+                            exercise.muscleFeel === 'good' || exercise.muscleFeel === 'strong'
+                              ? undefined
+                              : 'good'
+                        })
+                      }
+                    >
+                      泵感明显
+                    </Text>
+                    <Text
+                      className={classnames(
+                        styles.quickFlag,
+                        exercise.stability === 'bad' && styles.quickFlagWarn
+                      )}
+                      onClick={() =>
+                        patchExerciseInActive(exercise.key, {
+                          stability: exercise.stability === 'bad' ? undefined : 'bad'
+                        })
+                      }
+                    >
+                      动作不稳
+                    </Text>
+                    <Text
+                      className={classnames(
+                        styles.quickFlag,
+                        (exercise.discomfort === 'mild' || exercise.discomfort === 'clear') &&
+                          styles.quickFlagDanger
+                      )}
+                      onClick={() =>
+                        patchExerciseInActive(exercise.key, {
+                          discomfort:
+                            exercise.discomfort === 'mild' || exercise.discomfort === 'clear'
+                              ? undefined
+                              : 'mild'
+                        })
+                      }
+                    >
+                      关节不适
                     </Text>
                   </View>
+
+                  <View className={styles.adjustBlock}>
+                    <Text className={styles.adjustLabel}>下次</Text>
+                    <View className={styles.adjustOptions}>
+                      {SETTLE_ADJUSTMENTS.map((option) => (
+                        <Text
+                          key={option.value}
+                          className={classnames(
+                            styles.adjustChip,
+                            exercise.nextAdjustment === option.value && styles.adjustChipOn
+                          )}
+                          onClick={() =>
+                            patchExerciseInActive(exercise.key, {
+                              nextAdjustment:
+                                exercise.nextAdjustment === option.value ? undefined : option.value
+                            })
+                          }
+                        >
+                          {option.label}
+                        </Text>
+                      ))}
+                    </View>
+                  </View>
+
+                  <View className={styles.settleActions}>
+                    <Text
+                      className={styles.settleNoteToggle}
+                      onClick={() =>
+                        setSettleNoteOpen((prev) => ({
+                          ...prev,
+                          [exercise.key]: !prev[exercise.key]
+                        }))
+                      }
+                    >
+                      {exercise.feelNote?.trim() ? '编辑备注' : '+ 补充备注'}
+                    </Text>
+                    <View
+                      className={styles.feelDone}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setFocusKey(null);
+                      }}
+                    >
+                      <Text className={styles.feelDoneText}>
+                        {isCardio ? '完成记录' : '完成动作记录'}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {settleNoteOpen[exercise.key] ? (
+                    <Textarea
+                      className={styles.feelNoteInput}
+                      value={exercise.feelNote ?? ''}
+                      maxlength={100}
+                      autoHeight
+                      placeholder="选填：例如第三组第8个、第四组第6个动作变形，肘没夹住"
+                      placeholderStyle="color:#4a4a55"
+                      onInput={(event) =>
+                        patchExerciseInActive(exercise.key, { feelNote: event.detail.value })
+                      }
+                    />
+                  ) : null}
                 </View>
               ) : null}
                 </>

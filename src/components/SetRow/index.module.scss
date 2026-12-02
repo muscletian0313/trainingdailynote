@@ -175,16 +175,31 @@
   background: $color-surface-weak;
 }
 
+.feedbackHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .effortRow {
   display: flex;
   align-items: center;
+  margin-top: 10rpx;
 }
 
 .feedbackLabel {
-  width: 110rpx;
-  flex-shrink: 0;
   font-size: $font-size-xs;
+  font-weight: 700;
   color: $color-text-tertiary;
+}
+
+.detailLink {
+  font-size: 19rpx;
+  color: $color-text-tertiary;
+}
+
+.detailLinkOn {
+  color: $color-primary;
 }
 
 .effortChip {
@@ -211,33 +226,6 @@
 
 .effortTextActive {
   color: $color-primary;
-}
-
-.feedbackLinks {
-  display: flex;
-  align-items: center;
-  margin-top: 10rpx;
-}
-
-.feedbackLink {
-  margin-right: 18rpx;
-  font-size: $font-size-xs;
-  color: $color-text-tertiary;
-}
-
-.feedbackLinkOn {
-  color: $color-primary;
-}
-
-.feedbackSummary {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-align: right;
-  font-size: 19rpx;
-  color: $color-warning;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .issueRow {
