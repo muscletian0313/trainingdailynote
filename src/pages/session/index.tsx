@@ -172,6 +172,8 @@ const SessionPage: React.FC = () => {
   const [tagExpanded, setTagExpanded] = useState<Record<string, boolean>>({});
   /** 动作结算备注默认收起，需要时再展开 */
   const [settleNoteOpen, setSettleNoteOpen] = useState<Record<string, boolean>>({});
+  /** 已完成动作的结算是否确认；感受可选，确认后推进下一动作 */
+  const [settledExercises, setSettledExercises] = useState<Record<string, boolean>>({});
   /** 最近一次操作时间（触摸页面即刷新），用 ref 避免每秒重渲染 */
   const lastActiveAt = useRef(Date.now());
   /** 暂停中不计入「没操作」，用 ref 供定时器读取最新值 */
@@ -317,9 +319,11 @@ const SessionPage: React.FC = () => {
     const list = active?.exercises ?? [];
     if (!list.length) return '';
     if (focusKey && list.some((item) => item.key === focusKey)) return focusKey;
-    const index = list.findIndex((item) => !(isExerciseFinished(item) && item.feel !== undefined));
+    const index = list.findIndex(
+      (item) => !isExerciseFinished(item) || !settledExercises[item.key]
+    );
     return index === -1 ? list[list.length - 1].key : list[index].key;
-  }, [active, focusKey]);
+  }, [active, focusKey, settledExercises]);
 
   /**
    * 进入训练页：
@@ -558,7 +562,15 @@ const SessionPage: React.FC = () => {
     toggleSetDone(exerciseKey, setId);
     // 打勾后回到「自动推进」状态：完成当前动作会自动展开下一个
     setFocusKey(null);
-    if (wasDone) return;
+    if (wasDone) {
+      setSettledExercises((prev) => {
+        if (!prev[exerciseKey]) return prev;
+        const next = { ...prev };
+        delete next[exerciseKey];
+        return next;
+      });
+      return;
+    }
     // 超级组：轮内动作连着做，本轮最后一个动作做完才休息
     const members = exercise?.supersetId
       ? list.filter((item) => item.supersetId === exercise.supersetId)
@@ -893,9 +905,15 @@ const SessionPage: React.FC = () => {
     return count + 1;
   };
 
-  /** 选完某个动作的感受：自动推进到下一个动作 */
+  const settleExercise = (key: string) => {
+    setSettledExercises((prev) => ({ ...prev, [key]: true }));
+    setFocusKey(null);
+  };
+
+  /** 感受可选；选了就记录，同时确认这一项完成 */
   const handleFeel = (key: string, value: number) => {
     patchExerciseInActive(key, { feel: value });
+    settleExercise(key);
   };
 
   /** 有氧动作名（不是有氧动作就返回空串）：结束时用来判断要不要提醒补数据 */
@@ -1559,7 +1577,7 @@ const SessionPage: React.FC = () => {
                       <Text className={styles.feelTitle}>这次练得怎么样？</Text>
                     </View>
                     <Text className={styles.settleState}>
-                      {exercise.feel ? '已记录' : '一步完成'}
+                      {exercise.feel ? '已记录' : '可选'}
                     </Text>
                   </View>
 
@@ -1678,11 +1696,15 @@ const SessionPage: React.FC = () => {
                       className={styles.feelDone}
                       onClick={(event) => {
                         event.stopPropagation();
-                        setFocusKey(null);
+                        settleExercise(exercise.key);
                       }}
                     >
                       <Text className={styles.feelDoneText}>
-                        {isCardio ? '完成记录' : '完成动作记录'}
+                        {exercise.feel
+                          ? isCardio
+                            ? '完成记录'
+                            : '完成动作记录'
+                          : '跳过，继续下一项'}
                       </Text>
                     </View>
                   </View>

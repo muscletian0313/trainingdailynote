@@ -135,7 +135,7 @@ const SetRow: React.FC<SetRowProps> = ({
       {set.done && feedbackEnabled ? (
         <View className={styles.feedback}>
           <View className={styles.feedbackHead}>
-            <Text className={styles.feedbackLabel}>本组感觉</Text>
+            <Text className={styles.feedbackLabel}>本组感觉 · 可选</Text>
             <Text
               className={classnames(styles.detailLink, detailOpen && styles.detailLinkOn)}
               onClick={() => setDetailOpen((value) => !value)}
