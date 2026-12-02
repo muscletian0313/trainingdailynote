@@ -168,29 +168,17 @@
 
 /* 完成一组后出现：余力、问题和备注都按需展开，不打断训练 */
 .feedback {
-  margin: 10rpx 0 6rpx;
-  padding: 16rpx 16rpx 14rpx;
-  border: 2rpx solid rgba(255, 107, 44, 0.3);
-  border-radius: $radius-md;
+  margin: 8rpx 0 4rpx calc(104rpx + 12rpx);
+  padding: 12rpx;
+  border-left: 4rpx solid rgba(255, 107, 44, 0.55);
+  border-radius: 0 $radius-sm $radius-sm 0;
   background: $color-surface-weak;
-}
-
-.feedbackOff {
-  padding-top: 12rpx;
-  padding-bottom: 12rpx;
-  border-color: $color-border;
-  background: rgba(255, 255, 255, 0.025);
 }
 
 .feedbackHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-
-.feedbackTitleWrap {
-  flex: 1;
-  min-width: 0;
 }
 
 .effortRow {
@@ -200,18 +188,8 @@
 }
 
 .feedbackLabel {
-  display: block;
-  font-size: 23rpx;
-  font-weight: 800;
-  line-height: 1.25;
-  color: $color-text-primary;
-}
-
-.feedbackHint {
-  display: block;
-  margin-top: 2rpx;
-  font-size: 18rpx;
-  line-height: 1.25;
+  font-size: $font-size-xs;
+  font-weight: 700;
   color: $color-text-tertiary;
 }
 
@@ -222,26 +200,6 @@
 
 .detailLinkOn {
   color: $color-primary;
-}
-
-.feedbackTools {
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
-  flex-shrink: 0;
-  margin-left: 12rpx;
-}
-
-.feedbackSwitch {
-  display: flex;
-  align-items: center;
-  gap: 4rpx;
-  margin-left: -4rpx;
-
-  :global(.taro-switch) {
-    transform: scale(0.68);
-    transform-origin: right center;
-  }
 }
 
 .effortChip {

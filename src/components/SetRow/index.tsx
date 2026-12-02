@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Input, Switch } from '@tarojs/components';
+import { View, Text, Input } from '@tarojs/components';
 import classnames from 'classnames';
 import { SET_EFFORT_OPTIONS, SET_ISSUE_OPTIONS } from '@/constants';
 import type { SetIssueTag, WorkoutSet } from '@/types';
@@ -38,7 +38,6 @@ const SetRow: React.FC<SetRowProps> = ({
   const feedbackEnabled = useProfileStore(
     (state) => state.profile.feelNotePromptEnabled
   );
-  const updateProfile = useProfileStore((state) => state.updateProfile);
   /** 只有辅助类的「−」放在输入框里（负号是数值的一部分）；
       负重档的体重统一写在列标题上，行内只留额外负重，避免每行都挤一段「70+」 */
   const hasSign = assist;
@@ -133,96 +132,72 @@ const SetRow: React.FC<SetRowProps> = ({
         </View>
       </View>
 
-      {set.done ? (
-        <View className={classnames(styles.feedback, !feedbackEnabled && styles.feedbackOff)}>
+      {set.done && feedbackEnabled ? (
+        <View className={styles.feedback}>
           <View className={styles.feedbackHead}>
-            <View className={styles.feedbackTitleWrap}>
-              <Text className={styles.feedbackLabel}>
-                {feedbackEnabled ? '这组感觉怎么样？' : '组后反馈已关闭'}
-              </Text>
-              <Text className={styles.feedbackHint}>
-                {feedbackEnabled ? '可选，不影响继续训练' : '打开后可记录这组感觉'}
-              </Text>
-            </View>
-            <View className={styles.feedbackTools}>
-              {feedbackEnabled ? (
-                <Text
-                  className={classnames(styles.detailLink, detailOpen && styles.detailLinkOn)}
-                  onClick={() => setDetailOpen((value) => !value)}
-                >
-                  {issueValues.length || noteText.trim() ? '已记录 · 细节' : '更多细节 +'}
-                </Text>
-              ) : null}
-              <View className={styles.feedbackSwitch}>
-                <Switch
-                  checked={feedbackEnabled}
-                  color="#ff6b2c"
-                  onChange={(event) =>
-                    updateProfile({ feelNotePromptEnabled: event.detail.value })
-                  }
-                />
-              </View>
-            </View>
+            <Text className={styles.feedbackLabel}>本组感觉 · 可选</Text>
+            <Text
+              className={classnames(styles.detailLink, detailOpen && styles.detailLinkOn)}
+              onClick={() => setDetailOpen((value) => !value)}
+            >
+              {issueValues.length || noteText.trim() ? '已记录 · 细节' : '更多细节 +'}
+            </Text>
           </View>
-          {feedbackEnabled ? (
-            <>
-              <View className={styles.effortRow}>
-                {SET_EFFORT_OPTIONS.map((option) => {
-                  const active = set.effort === option.value;
-                  return (
-                    <View
-                      key={option.value}
-                      className={classnames(styles.effortChip, active && styles.effortChipActive)}
-                      style={
-                        active
-                          ? {
-                              borderColor: option.color,
-                              backgroundColor: `${option.color}22`
-                            }
-                          : undefined
-                      }
-                      onClick={() => onPatch({ effort: active ? undefined : option.value })}
-                    >
-                      <Text
-                        className={classnames(styles.effortText, active && styles.effortTextActive)}
-                        style={active ? { color: option.color } : undefined}
-                      >
-                        {option.label}
-                      </Text>
-                    </View>
-                  );
-                })}
-              </View>
-
-              {detailOpen ? (
-                <View className={styles.issueRow}>
-                  {SET_ISSUE_OPTIONS.map((option) => {
-                    const active = issueValues.includes(option.value);
-                    return (
-                      <Text
-                        key={option.value}
-                        className={classnames(styles.issueChip, active && styles.issueChipActive)}
-                        onClick={() => toggleIssue(option.value)}
-                      >
-                        {option.label}
-                      </Text>
-                    );
-                  })}
+          <View className={styles.effortRow}>
+            {SET_EFFORT_OPTIONS.map((option) => {
+              const active = set.effort === option.value;
+              return (
+                <View
+                  key={option.value}
+                  className={classnames(styles.effortChip, active && styles.effortChipActive)}
+                  style={
+                    active
+                      ? {
+                          borderColor: option.color,
+                          backgroundColor: `${option.color}22`
+                        }
+                      : undefined
+                  }
+                  onClick={() => onPatch({ effort: active ? undefined : option.value })}
+                >
+                  <Text
+                    className={classnames(styles.effortText, active && styles.effortTextActive)}
+                    style={active ? { color: option.color } : undefined}
+                  >
+                    {option.label}
+                  </Text>
                 </View>
-              ) : null}
+              );
+            })}
+          </View>
 
-              {detailOpen ? (
-                <Input
-                  className={styles.noteInput}
-                  value={noteText}
-                  maxlength={60}
-                  placeholder="这一组哪里做得好或不舒服"
-                  placeholderStyle="color:#6f6f7d"
-                  onInput={(event) => setNoteText(event.detail.value)}
-                  onBlur={() => onPatch({ note: noteText.trim() || undefined })}
-                />
-              ) : null}
-            </>
+          {detailOpen ? (
+            <View className={styles.issueRow}>
+              {SET_ISSUE_OPTIONS.map((option) => {
+                const active = issueValues.includes(option.value);
+                return (
+                  <Text
+                    key={option.value}
+                    className={classnames(styles.issueChip, active && styles.issueChipActive)}
+                    onClick={() => toggleIssue(option.value)}
+                  >
+                    {option.label}
+                  </Text>
+                );
+              })}
+            </View>
+          ) : null}
+
+          {detailOpen ? (
+            <Input
+              className={styles.noteInput}
+              value={noteText}
+              maxlength={60}
+              placeholder="这一组哪里做得好或不舒服"
+              placeholderStyle="color:#6f6f7d"
+              onInput={(event) => setNoteText(event.detail.value)}
+              onBlur={() => onPatch({ note: noteText.trim() || undefined })}
+            />
           ) : null}
         </View>
       ) : null}
