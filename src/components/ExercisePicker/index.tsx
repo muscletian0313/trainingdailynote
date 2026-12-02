@@ -490,6 +490,11 @@ const ExercisePicker: React.FC<ExercisePickerProps> = ({
     picked.some((entry) => pickKeyOf(entry.exerciseId, entry.equipmentName) === variantKey);
   /** 器械名动作按基础动作名取变式（器械划船（鹦鹉螺）→ 器械划船） */
   const variantSheetName = variantTarget ? variantNameOf(variantTarget) : '';
+  const variantDisplayName = variantSheetName
+    ? equipmentName.trim()
+      ? `${variantSheetName} · ${equipmentName.trim()}`
+      : variantSheetName
+    : '';
 
   if (!visible) return null;
 
@@ -848,7 +853,7 @@ const ExercisePicker: React.FC<ExercisePickerProps> = ({
                 </View>
                 <View className={styles.variantExerciseMain}>
                   <Text className={styles.variantExerciseName} numberOfLines={1}>
-                    {variantTarget.name}
+                    {variantDisplayName}
                   </Text>
                   <View className={styles.variantExerciseMeta}>
                     <MuscleTag muscle={variantTarget.muscle} />
