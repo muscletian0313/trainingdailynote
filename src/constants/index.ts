@@ -355,9 +355,9 @@ export interface ReviewChoice<T extends string> {
 
 /** 每组记录：主观余力 */
 export const SET_EFFORT_OPTIONS: ReviewChoice<SetEffort>[] = [
-  { value: 'easy', label: '还有余力', color: '#4ade80' },
-  { value: 'good', label: '刚刚好', color: '#facc15' },
-  { value: 'hard', label: '已力竭', color: '#f87171' }
+  { value: 'easy', label: '轻松', color: '#4ade80' },
+  { value: 'good', label: '适中', color: '#facc15' },
+  { value: 'hard', label: '力竭', color: '#f87171' }
 ];
 
 /** 每组记录：快捷问题标签 */

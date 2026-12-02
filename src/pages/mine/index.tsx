@@ -424,7 +424,7 @@ const MinePage: React.FC = () => {
         <View className={styles.row}>
           <View>
             <Text className={styles.rowLabel}>组后感受记录</Text>
-            <Text className={styles.rowSub}>完成一组后显示余力、问题和备注入口</Text>
+            <Text className={styles.rowSub}>每组完成后显示 ACTION CHECK，记录状态、问题和备注</Text>
           </View>
           <View className={styles.rowValue}>
             <Switch

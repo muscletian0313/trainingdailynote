@@ -764,6 +764,35 @@
 }
 
 /* 组表头 */
+.setFeedbackBar {
+  display: flex;
+  align-items: center;
+  margin-top: $spacing-md;
+  padding: 12rpx 14rpx;
+  border: 2rpx solid $color-border;
+  border-radius: $radius-sm;
+  background: $color-surface-weak;
+}
+
+.setFeedbackInfo {
+  flex: 1;
+  min-width: 0;
+}
+
+.setFeedbackTitle {
+  display: block;
+  font-size: 20rpx;
+  font-weight: 800;
+  color: $color-text-secondary;
+}
+
+.setFeedbackHint {
+  display: block;
+  margin-top: 2rpx;
+  font-size: 18rpx;
+  color: $color-text-tertiary;
+}
+
 .setHead {
   display: flex;
   align-items: center;
@@ -1256,217 +1285,70 @@
   color: $color-text-inverse;
 }
 
-/* 训练心得：每个动作做完后选感受 */
-.feelBox {
-  margin-top: $spacing-md;
-  padding: $spacing-lg;
-  border-radius: $radius-lg;
-  background:
-    radial-gradient(circle at 100% 0%, rgba(255, 107, 44, 0.16), transparent 38%),
-    $color-bg-input;
-  border: 2rpx solid rgba(255, 107, 44, 0.34);
-}
-
-.settleHead {
+/* 动作完成后的自动状态，不再要求用户二次填写动作整体感受 */
+.actionSummary {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: $spacing-sm;
-}
-
-.settleKicker {
-  display: block;
-  font-size: 17rpx;
-  font-weight: 900;
-  letter-spacing: 3rpx;
-  color: $color-primary;
-}
-
-.settleState {
-  flex-shrink: 0;
-  padding: 5rpx 10rpx;
+  align-items: center;
+  margin-top: $spacing-md;
+  padding: 16rpx 18rpx;
+  border: 2rpx solid $color-border;
   border-radius: $radius-sm;
   background: $color-bg-hover;
+}
+
+.actionSummaryMain {
+  flex: 1;
+  min-width: 0;
+}
+
+.actionSummaryKicker {
+  display: block;
+  font-size: 16rpx;
+  font-weight: 900;
+  letter-spacing: 2rpx;
+  color: $color-text-tertiary;
+}
+
+.actionSummaryStateRow {
+  display: flex;
+  align-items: center;
+  margin-top: 5rpx;
+}
+
+.actionSummaryDot {
+  width: 10rpx;
+  height: 10rpx;
+  border-radius: 50%;
+}
+
+.actionSummaryState {
+  margin-left: 7rpx;
+  font-size: 22rpx;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.actionSummaryDetail {
+  display: block;
+  margin-top: 4rpx;
   font-size: 18rpx;
   color: $color-text-tertiary;
 }
 
-.feelTitle {
-  display: block;
-  margin-top: 5rpx;
-  font-size: 31rpx;
-  font-weight: 900;
-  color: $color-text-primary;
-}
-
-.feelRow {
-  display: flex;
-  gap: 9rpx;
-  margin-top: $spacing-md;
-}
-
-.feelItem {
-  flex: 1;
-  min-width: 0;
-  min-height: 124rpx;
-  display: flex;
-  align-items: center;
-  flex-direction: column;
-  justify-content: center;
-  padding: 12rpx 6rpx;
-  box-sizing: border-box;
-  border: 2rpx solid $color-border;
-  border-radius: $radius-md;
-  background: $color-bg-card;
-  transition: border-color $transition-fast, background $transition-fast;
-
-  &:active {
-    transform: scale(0.98);
-  }
-}
-
-.feelItemOn {
-  background: $color-primary-soft;
-}
-
-.feelEmoji {
-  font-size: 24rpx;
-  line-height: 1;
-}
-
-.feelLabel {
-  margin-top: 7rpx;
-  font-size: 24rpx;
-  font-weight: 800;
-  color: $color-text-secondary;
-  white-space: nowrap;
-}
-
-.feelDesc {
-  margin-top: 5rpx;
-  font-size: 17rpx;
-  line-height: 1.35;
-  text-align: center;
-  color: $color-text-tertiary;
-}
-
-.quickFlags {
-  display: flex;
-  gap: 8rpx;
-  margin-top: 14rpx;
-}
-
-.quickFlag {
-  flex: 1;
-  height: 58rpx;
-  border: 2rpx solid $color-border;
-  border-radius: $radius-sm;
-  background: $color-bg-card;
-  text-align: center;
-  font-size: 19rpx;
-  line-height: 54rpx;
-  color: $color-text-secondary;
-}
-
-.quickFlagOn {
-  border-color: rgba(52, 211, 153, 0.55);
-  background: rgba(52, 211, 153, 0.12);
-  color: #60d9aa;
-}
-
-.quickFlagWarn {
-  border-color: rgba(251, 191, 36, 0.55);
-  background: rgba(251, 191, 36, 0.12);
-  color: $color-warning;
-}
-
-.quickFlagDanger {
-  border-color: rgba(248, 113, 113, 0.55);
-  background: rgba(248, 113, 113, 0.12);
-  color: #f87171;
-}
-
-.adjustBlock {
-  display: flex;
-  align-items: center;
-  margin-top: 14rpx;
-}
-
-.adjustLabel {
-  width: 64rpx;
+.actionSummaryNext {
   flex-shrink: 0;
-  font-size: 20rpx;
-  font-weight: 700;
-  color: $color-text-tertiary;
-}
-
-.adjustOptions {
-  flex: 1;
-  display: flex;
-  gap: 7rpx;
-}
-
-.adjustChip {
-  flex: 1;
-  height: 58rpx;
-  border: 2rpx solid $color-border;
+  margin-left: $spacing-md;
+  padding: 10rpx 16rpx;
+  border: 2rpx solid rgba(255, 107, 44, 0.55);
   border-radius: $radius-sm;
-  background: $color-bg-card;
-  text-align: center;
-  font-size: 19rpx;
-  line-height: 54rpx;
-  color: $color-text-secondary;
-}
-
-.adjustChipOn {
-  border-color: $color-primary;
   background: $color-primary-soft;
-  color: $color-primary;
-  font-weight: 700;
 }
 
-.settleActions {
-  display: flex;
-  align-items: center;
-  margin-top: $spacing-md;
-}
-
-.settleNoteToggle {
-  flex: 1;
+.actionSummaryNextText {
   font-size: 20rpx;
-  color: $color-text-tertiary;
-}
-
-.feelDone {
-  min-width: 220rpx;
-  height: 68rpx;
-  margin-top: 0;
-  padding: 0 22rpx;
-  box-sizing: border-box;
-  border-radius: $radius-hard-btn;
-  background: $color-primary;
-  box-shadow: 0 4rpx 0 $color-hard-shadow-primary;
-  @include flex-center;
-}
-
-.feelDoneText {
-  font-size: 23rpx;
-  font-weight: 900;
-  color: $color-text-inverse;
-}
-
-.feelNoteInput {
-  width: 100%;
-  box-sizing: border-box;
-  min-height: 72rpx;
-  margin-top: $spacing-sm;
-  padding: $spacing-sm $spacing-md;
-  border-radius: $radius-sm;
-  background: $color-bg-card;
-  border: 2rpx solid $color-divider;
-  font-size: $font-size-xs;
-  line-height: 1.5;
-  color: $color-text-primary;
+  font-weight: 800;
+  color: $color-primary;
+  white-space: nowrap;
 }
 
 .resultMask {

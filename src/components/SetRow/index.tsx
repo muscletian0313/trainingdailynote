@@ -1,10 +1,22 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, Input } from '@tarojs/components';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Text, Input, Textarea } from '@tarojs/components';
 import classnames from 'classnames';
-import { SET_EFFORT_OPTIONS, SET_ISSUE_OPTIONS } from '@/constants';
-import type { SetIssueTag, WorkoutSet } from '@/types';
+import { SET_ISSUE_OPTIONS } from '@/constants';
+import type { SetEffort, SetIssueTag, WorkoutSet } from '@/types';
 import { useProfileStore } from '@/store/useProfileStore';
 import styles from './index.module.scss';
+
+const SET_CHECK_OPTIONS: {
+  value: SetEffort;
+  emoji: string;
+  label: string;
+  desc: string;
+  color: string;
+}[] = [
+  { value: 'easy', emoji: '🟢', label: '轻松', desc: '还有余力，动作可控', color: '#4ade80' },
+  { value: 'good', emoji: '🟡', label: '适中', desc: '强度合适，刚刚好', color: '#facc15' },
+  { value: 'hard', emoji: '🔴', label: '力竭', desc: '接近极限，完成吃力', color: '#f87171' }
+];
 
 interface SetRowProps {
   /** 组编号文案：普通组「2」，递减组「2-1 递减」 */
@@ -52,6 +64,8 @@ const SetRow: React.FC<SetRowProps> = ({
   const [repsText, setRepsText] = useState(set.reps ? String(set.reps) : '');
   const [detailOpen, setDetailOpen] = useState(false);
   const [noteText, setNoteText] = useState(set.note ?? '');
+  const [checkOpen, setCheckOpen] = useState(false);
+  const previousDoneRef = useRef(set.done);
 
   useEffect(() => {
     setWeightText(toText(set));
@@ -61,6 +75,16 @@ const SetRow: React.FC<SetRowProps> = ({
     // 仅在切换不同的组时重置输入内容
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [set.id]);
+
+  useEffect(() => {
+    if (set.done && !previousDoneRef.current && feedbackEnabled) {
+      setCheckOpen(true);
+    }
+    if (!set.done || !feedbackEnabled) {
+      setCheckOpen(false);
+    }
+    previousDoneRef.current = set.done;
+  }, [feedbackEnabled, set.done]);
 
   const handleWeight = (value: string) => {
     setWeightText(value);
@@ -84,6 +108,9 @@ const SetRow: React.FC<SetRowProps> = ({
       : [...issueValues, value];
     onPatch({ issues: issues.length ? issues : undefined });
   };
+
+  const selectedEffort = SET_CHECK_OPTIONS.find((option) => option.value === set.effort);
+  const hasDetails = issueValues.length > 0 || Boolean(noteText.trim());
 
   return (
     <View className={styles.wrap}>
@@ -133,73 +160,126 @@ const SetRow: React.FC<SetRowProps> = ({
       </View>
 
       {set.done && feedbackEnabled ? (
-        <View className={styles.feedback}>
-          <View className={styles.feedbackHead}>
-            <Text className={styles.feedbackLabel}>本组感觉 · 可选</Text>
-            <Text
-              className={classnames(styles.detailLink, detailOpen && styles.detailLinkOn)}
-              onClick={() => setDetailOpen((value) => !value)}
-            >
-              {issueValues.length || noteText.trim() ? '已记录 · 细节' : '更多细节 +'}
-            </Text>
-          </View>
-          <View className={styles.effortRow}>
-            {SET_EFFORT_OPTIONS.map((option) => {
-              const active = set.effort === option.value;
-              return (
-                <View
-                  key={option.value}
-                  className={classnames(styles.effortChip, active && styles.effortChipActive)}
-                  style={
-                    active
-                      ? {
-                          borderColor: option.color,
-                          backgroundColor: `${option.color}22`
-                        }
-                      : undefined
-                  }
-                  onClick={() => onPatch({ effort: active ? undefined : option.value })}
-                >
-                  <Text
-                    className={classnames(styles.effortText, active && styles.effortTextActive)}
-                    style={active ? { color: option.color } : undefined}
-                  >
-                    {option.label}
-                  </Text>
-                </View>
-              );
-            })}
-          </View>
+        checkOpen ? (
+          <View
+            className={styles.checkSheet}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <View className={styles.checkHead}>
+              <View className={styles.checkTitleWrap}>
+                <Text className={styles.checkKicker}>ACTION CHECK</Text>
+                <Text className={styles.checkTitle}>这组练得怎么样？</Text>
+              </View>
+              <Text
+                className={styles.checkCollapse}
+                onClick={() => setCheckOpen(false)}
+              >
+                收起
+              </Text>
+            </View>
 
-          {detailOpen ? (
-            <View className={styles.issueRow}>
-              {SET_ISSUE_OPTIONS.map((option) => {
-                const active = issueValues.includes(option.value);
+            <Text className={styles.checkHint}>可选，选择后自动收起并汇总到训练复盘</Text>
+            <View className={styles.checkFeelRow}>
+              {SET_CHECK_OPTIONS.map((option) => {
+                const active = set.effort === option.value;
                 return (
-                  <Text
+                  <View
                     key={option.value}
-                    className={classnames(styles.issueChip, active && styles.issueChipActive)}
-                    onClick={() => toggleIssue(option.value)}
+                    className={classnames(
+                      styles.checkFeelItem,
+                      active && styles.checkFeelItemOn
+                    )}
+                    style={
+                      active
+                        ? {
+                            borderColor: option.color,
+                            backgroundColor: `${option.color}18`
+                          }
+                        : undefined
+                    }
+                    onClick={() => {
+                      onPatch({ effort: active ? undefined : option.value });
+                      setCheckOpen(false);
+                    }}
                   >
-                    {option.label}
-                  </Text>
+                    <Text className={styles.checkFeelEmoji}>{option.emoji}</Text>
+                    <Text
+                      className={styles.checkFeelLabel}
+                      style={active ? { color: option.color } : undefined}
+                    >
+                      {option.label}
+                    </Text>
+                    <Text className={styles.checkFeelDesc}>{option.desc}</Text>
+                  </View>
                 );
               })}
             </View>
-          ) : null}
 
-          {detailOpen ? (
-            <Input
-              className={styles.noteInput}
-              value={noteText}
-              maxlength={60}
-              placeholder="这一组哪里做得好或不舒服"
-              placeholderStyle="color:#6f6f7d"
-              onInput={(event) => setNoteText(event.detail.value)}
-              onBlur={() => onPatch({ note: noteText.trim() || undefined })}
-            />
-          ) : null}
-        </View>
+            <View className={styles.checkTools}>
+              <Text
+                className={classnames(
+                  styles.checkDetailLink,
+                  detailOpen && styles.checkDetailLinkOn
+                )}
+                onClick={() => setDetailOpen((value) => !value)}
+              >
+                {hasDetails ? '已记录 · 问题与备注' : '+ 问题与备注'}
+              </Text>
+            </View>
+
+            {detailOpen ? (
+              <>
+                <View className={styles.checkIssueRow}>
+                  {SET_ISSUE_OPTIONS.map((option) => {
+                    const active = issueValues.includes(option.value);
+                    return (
+                      <Text
+                        key={option.value}
+                        className={classnames(
+                          styles.checkIssueChip,
+                          active && styles.checkIssueChipActive
+                        )}
+                        onClick={() => toggleIssue(option.value)}
+                      >
+                        {option.label}
+                      </Text>
+                    );
+                  })}
+                </View>
+                <Textarea
+                  className={styles.checkNote}
+                  value={noteText}
+                  maxlength={100}
+                  autoHeight
+                  placeholder="这一组哪里做得好，或者哪里不舒服"
+                  placeholderStyle="color:#6f6f7d"
+                  onInput={(event) => setNoteText(event.detail.value)}
+                  onBlur={() => onPatch({ note: noteText.trim() || undefined })}
+                />
+              </>
+            ) : null}
+          </View>
+        ) : (
+          <View
+            className={styles.checkCollapsed}
+            onClick={(event) => {
+              event.stopPropagation();
+              setCheckOpen(true);
+            }}
+          >
+            <View className={styles.checkCollapsedMain}>
+              <Text className={styles.checkCollapsedTitle}>组后反馈 · {label}组</Text>
+              <Text className={styles.checkCollapsedMeta}>
+                {selectedEffort
+                  ? selectedEffort.label
+                  : hasDetails
+                    ? '已记录问题与备注'
+                    : '未记录，点击填写'}
+              </Text>
+            </View>
+            <Text className={styles.checkCollapsedAction}>展开</Text>
+          </View>
+        )
       ) : null}
     </View>
   );

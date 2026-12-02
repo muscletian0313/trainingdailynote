@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Input, ScrollView, Textarea } from '@tarojs/components';
+import { View, Text, Input, ScrollView, Switch, Textarea } from '@tarojs/components';
 import Taro, { pageScrollTo, useReady, useRouter, useDidShow } from '@tarojs/taro';
 import dayjs from 'dayjs';
 import {
@@ -14,11 +14,9 @@ import {
 } from '@/utils/taro';
 import classnames from 'classnames';
 import {
-  FEEL_OPTIONS,
   REST_OPTIONS,
   cardioFieldsOf,
   equipmentNamePlaceholder,
-  getFeelOption,
   paceTextOf,
   restSoundSrc,
   supportsEquipmentName,
@@ -71,12 +69,45 @@ interface RestState {
 /** 多久没操作页面就提醒一次（毫秒） */
 const IDLE_ALERT_MS = 10 * 60 * 1000;
 
-const SETTLE_ADJUSTMENTS = [
-  { value: 'decrease', label: '减重' },
-  { value: 'keep', label: '保持' },
-  { value: 'increase', label: '加重' },
-  { value: 'replace', label: '换动作' }
-] as const;
+interface ExerciseSetSummary {
+  label: string;
+  detail: string;
+  color: string;
+}
+
+/** 根据每组状态、问题和备注自动汇总动作结果 */
+function summarizeExerciseSets(exercise: SessionExercise): ExerciseSetSummary | null {
+  const done = exercise.sets.filter((set) => set.done);
+  if (!done.length) return null;
+  const half = Math.ceil(done.length / 2);
+  const hard = done.filter((set) => set.effort === 'hard').length;
+  const easy = done.filter((set) => set.effort === 'easy').length;
+  const pain = done.some((set) => set.issues?.includes('pain'));
+  const unstable = done.some((set) => set.issues?.includes('form'));
+  const targetWeak = done.some((set) => set.issues?.includes('target'));
+  const light = done.filter((set) => set.issues?.includes('light')).length;
+  const fatigue = done.filter((set) => set.issues?.includes('fatigue')).length;
+  const recorded = done.filter(
+    (set) => set.effort || set.issues?.length || set.note?.trim()
+  ).length;
+  const detail = `完成 ${done.length}/${exercise.sets.length} 组${
+    recorded ? ` · ${recorded} 组有反馈` : ''
+  }`;
+
+  if (pain) return { label: '有不适', detail, color: '#f87171' };
+  if (unstable) return { label: '稳定性需关注', detail, color: '#fbbf24' };
+  if (targetWeak) return { label: '目标感偏弱', detail, color: '#fbbf24' };
+  if (hard >= half || fatigue >= half) {
+    return { label: '强度偏高', detail, color: '#fb923c' };
+  }
+  if (easy >= half || light >= half) {
+    return { label: '余力较多', detail, color: '#38bdf8' };
+  }
+  const hasState = done.some((set) => set.effort || set.issues?.length);
+  return hasState
+    ? { label: '完成稳定', detail, color: '#34d399' }
+    : { label: '全部完成', detail, color: '#94a3b8' };
+}
 
 /** 改完某组后浮出的「应用到后续组」卡片 */
 interface ApplyTip {
@@ -111,6 +142,7 @@ const SessionPage: React.FC = () => {
   const updateSetInActive = useSessionStore((state) => state.updateSetInActive);
   const toggleSetDone = useSessionStore((state) => state.toggleSetDone);
   const profile = useProfileStore((state) => state.profile);
+  const updateProfile = useProfileStore((state) => state.updateProfile);
 
   const router = useRouter();
   /** 点「继续训练」进来才定位到在做的那组；刚开练第一次进来停在页面顶部 */
@@ -170,10 +202,6 @@ const SessionPage: React.FC = () => {
   const [noteDraft, setNoteDraft] = useState('');
   /** 变式标签展开状态：默认只显示一行，多的收成「+N」 */
   const [tagExpanded, setTagExpanded] = useState<Record<string, boolean>>({});
-  /** 动作结算备注默认收起，需要时再展开 */
-  const [settleNoteOpen, setSettleNoteOpen] = useState<Record<string, boolean>>({});
-  /** 已完成动作的结算是否确认；感受可选，确认后推进下一动作 */
-  const [settledExercises, setSettledExercises] = useState<Record<string, boolean>>({});
   /** 最近一次操作时间（触摸页面即刷新），用 ref 避免每秒重渲染 */
   const lastActiveAt = useRef(Date.now());
   /** 暂停中不计入「没操作」，用 ref 供定时器读取最新值 */
@@ -314,16 +342,14 @@ const SessionPage: React.FC = () => {
   const weightPair = pairOf(doneWeight, planWeight);
   const volumePair = pairOf(volume, planVolume);
 
-  /** 当前正在做的动作：第一个还没做完（或做完了但还没选感受）的动作；全部完成则取最后一个 */
+  /** 当前正在做的动作：优先保留手动聚焦；否则取第一个还没做完的动作 */
   const currentKey = useMemo(() => {
     const list = active?.exercises ?? [];
     if (!list.length) return '';
     if (focusKey && list.some((item) => item.key === focusKey)) return focusKey;
-    const index = list.findIndex(
-      (item) => !isExerciseFinished(item) || !settledExercises[item.key]
-    );
+    const index = list.findIndex((item) => !isExerciseFinished(item));
     return index === -1 ? list[list.length - 1].key : list[index].key;
-  }, [active, focusKey, settledExercises]);
+  }, [active, focusKey]);
 
   /**
    * 进入训练页：
@@ -350,6 +376,17 @@ const SessionPage: React.FC = () => {
     navigateTo({
       url: `/subpackages/misc/exercise-detail/index?id=${exercise.exerciseId}&vk=${encodeURIComponent(vk)}&eq=${eq}&from=session&target=${encodeURIComponent(exercise.key)}&count=${exercise.sets.length}`
     });
+  };
+
+  /** 动作记录完成后，直接展开下一项，不再要求手动结算动作 */
+  const goToNextExercise = (exerciseKey: string) => {
+    const list = active?.exercises ?? [];
+    const index = list.findIndex((item) => item.key === exerciseKey);
+    const next = index >= 0 ? list[index + 1] : undefined;
+    setFocusKey(next?.key ?? null);
+    if (next) {
+      setTimeout(() => pageScrollTo({ selector: `#ex-${next.key}`, duration: 250 }), 60);
+    }
   };
 
   /** 结束编辑：键盘已收起就立刻亮出卡片（H5 没有键盘高度事件，走这里） */
@@ -560,15 +597,11 @@ const SessionPage: React.FC = () => {
     const list = active?.exercises ?? [];
     const exercise = list.find((item) => item.key === exerciseKey);
     toggleSetDone(exerciseKey, setId);
-    // 打勾后回到「自动推进」状态：完成当前动作会自动展开下一个
-    setFocusKey(null);
+    // 最后一组完成后保留 ACTION CHECK，让用户能补录本组状态；
+    // 关闭组后反馈时仍按原逻辑直接推进到下一动作。
+    const willFinish = exercise?.sets.every((set) => set.id === setId || set.done) ?? false;
+    setFocusKey(!wasDone && willFinish && profile.feelNotePromptEnabled ? exerciseKey : null);
     if (wasDone) {
-      setSettledExercises((prev) => {
-        if (!prev[exerciseKey]) return prev;
-        const next = { ...prev };
-        delete next[exerciseKey];
-        return next;
-      });
       return;
     }
     // 超级组：轮内动作连着做，本轮最后一个动作做完才休息
@@ -905,17 +938,6 @@ const SessionPage: React.FC = () => {
     return count + 1;
   };
 
-  const settleExercise = (key: string) => {
-    setSettledExercises((prev) => ({ ...prev, [key]: true }));
-    setFocusKey(null);
-  };
-
-  /** 感受可选；选了就记录，同时确认这一项完成 */
-  const handleFeel = (key: string, value: number) => {
-    patchExerciseInActive(key, { feel: value });
-    settleExercise(key);
-  };
-
   /** 有氧动作名（不是有氧动作就返回空串）：结束时用来判断要不要提醒补数据 */
   const cardioNameOf = (exerciseId: string) => {
     const info = getExerciseById(exerciseId);
@@ -1151,8 +1173,11 @@ const SessionPage: React.FC = () => {
           // 当前正在进行的动作：展开 + 橙色边框；排序模式下全部折叠
           const isCurrent = exercise.key === currentKey && !moveMode;
           const doneCount = exercise.sets.filter((set) => set.done).length;
+          const feedbackCount = exercise.sets.filter(
+            (set) => set.done && (set.effort || set.issues?.length || set.note?.trim())
+          ).length;
           const finished = isExerciseFinished(exercise);
-          const feelOption = getFeelOption(exercise.feel);
+          const autoSummary = finished ? summarizeExerciseSets(exercise) : null;
           const assist = isAssistExercise(exercise.exerciseId);
           const addedMode = hasAddedLoad(exercise.variants);
           const muscleTag = info ? exerciseMuscleTag(info, exercise.variants) : undefined;
@@ -1170,12 +1195,13 @@ const SessionPage: React.FC = () => {
           const dumbbellLoad = isDumbbellExercise(info ? info.name : '', baseVariants);
           // 当前动作不显示摘要文案（下面就是组表头，避免卡片太挤）；其余显示进度
           const superset = exercise.supersetId ? supersetMap[exercise.supersetId] : '';
-          // 折叠行只保留 x/x 进度，放在变式标签下面；训练感受单独挪到右侧训练部位下面
+          // 折叠行展示自动汇总，右侧状态标签同步显示结果
           const progressText = isCardio
             ? '填时长 / 距离'
             : isCurrent
               ? ''
-              : `${feelOption ? '已完成' : '待完成'} ${doneCount}/${exercise.sets.length} 组`;
+              : autoSummary?.detail ??
+                `${doneCount ? '已完成' : '待完成'} ${doneCount}/${exercise.sets.length} 组`;
           // 排序模式：用轻量紧凑行代替完整动作卡，渲染更轻、拖动更跟手
           if (moveMode) {
             return (
@@ -1310,17 +1336,20 @@ const SessionPage: React.FC = () => {
                     />
                   ) : null}
                   {/* 完成状态：挂在训练部位下面，和计划详情 / 复盘的位置一致 */}
-                  {feelOption ? (
+                  {autoSummary ? (
                     <View
                       className={styles.exerciseFeel}
-                      style={{ backgroundColor: withAlpha(feelOption.color, 0.16) }}
+                      style={{ backgroundColor: withAlpha(autoSummary.color, 0.16) }}
                     >
                       <View
                         className={styles.exerciseFeelDot}
-                        style={{ backgroundColor: feelOption.color }}
+                        style={{ backgroundColor: autoSummary.color }}
                       />
-                      <Text className={styles.exerciseFeelText} style={{ color: feelOption.color }}>
-                        {feelOption.label}
+                      <Text
+                        className={styles.exerciseFeelText}
+                        style={{ color: autoSummary.color }}
+                      >
+                        {autoSummary.label}
                       </Text>
                     </View>
                   ) : null}
@@ -1498,6 +1527,23 @@ const SessionPage: React.FC = () => {
                 </>
               ) : (
                 <>
+                  <View className={styles.setFeedbackBar}>
+                    <View className={styles.setFeedbackInfo}>
+                      <Text className={styles.setFeedbackTitle}>组后反馈</Text>
+                      <Text className={styles.setFeedbackHint}>
+                        已记录 {feedbackCount}/{exercise.sets.length} 组 · 完成后查看训练复盘
+                      </Text>
+                    </View>
+                    <Switch
+                      checked={profile.feelNotePromptEnabled}
+                      color="#ff6b2c"
+                      onChange={(event) =>
+                        updateProfile({
+                          feelNotePromptEnabled: event.detail.value
+                        })
+                      }
+                    />
+                  </View>
                   <View className={styles.setHead}>
                     <Text className={styles.headIndex}>组</Text>
                     <Text className={styles.headWeight}>
@@ -1568,159 +1614,34 @@ const SessionPage: React.FC = () => {
                 </>
               )}
 
-              {/* 动作做完后：选择本次感受，选完自动进入下一个动作（有氧可以跳过） */}
-              {finished ? (
-                <View className={styles.feelBox}>
-                  <View className={styles.settleHead}>
-                    <View>
-                      <Text className={styles.settleKicker}>ACTION CHECK</Text>
-                      <Text className={styles.feelTitle}>这次练得怎么样？</Text>
-                    </View>
-                    <Text className={styles.settleState}>
-                      {exercise.feel ? '已记录' : '可选'}
-                    </Text>
-                  </View>
-
-                  <View className={styles.feelRow}>
-                    {FEEL_OPTIONS.map((option) => {
-                      const on = exercise.feel === option.value;
-                      return (
-                        <View
-                          key={option.value}
-                          className={classnames(styles.feelItem, on && styles.feelItemOn)}
-                          style={on ? { borderColor: option.color } : undefined}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            handleFeel(exercise.key, option.value);
-                          }}
-                        >
-                          <Text className={styles.feelEmoji}>{option.emoji}</Text>
-                          <Text
-                            className={styles.feelLabel}
-                            style={on ? { color: option.color } : undefined}
-                          >
-                            {option.label}
-                          </Text>
-                          <Text className={styles.feelDesc}>{option.desc}</Text>
-                        </View>
-                      );
-                    })}
-                  </View>
-
-                  <View className={styles.quickFlags}>
-                    <Text
-                      className={classnames(
-                        styles.quickFlag,
-                        (exercise.muscleFeel === 'good' || exercise.muscleFeel === 'strong') &&
-                          styles.quickFlagOn
-                      )}
-                      onClick={() =>
-                        patchExerciseInActive(exercise.key, {
-                          muscleFeel:
-                            exercise.muscleFeel === 'good' || exercise.muscleFeel === 'strong'
-                              ? undefined
-                              : 'good'
-                        })
-                      }
-                    >
-                      泵感明显
-                    </Text>
-                    <Text
-                      className={classnames(
-                        styles.quickFlag,
-                        exercise.stability === 'bad' && styles.quickFlagWarn
-                      )}
-                      onClick={() =>
-                        patchExerciseInActive(exercise.key, {
-                          stability: exercise.stability === 'bad' ? undefined : 'bad'
-                        })
-                      }
-                    >
-                      动作不稳
-                    </Text>
-                    <Text
-                      className={classnames(
-                        styles.quickFlag,
-                        (exercise.discomfort === 'mild' || exercise.discomfort === 'clear') &&
-                          styles.quickFlagDanger
-                      )}
-                      onClick={() =>
-                        patchExerciseInActive(exercise.key, {
-                          discomfort:
-                            exercise.discomfort === 'mild' || exercise.discomfort === 'clear'
-                              ? undefined
-                              : 'mild'
-                        })
-                      }
-                    >
-                      关节不适
-                    </Text>
-                  </View>
-
-                  <View className={styles.adjustBlock}>
-                    <Text className={styles.adjustLabel}>下次</Text>
-                    <View className={styles.adjustOptions}>
-                      {SETTLE_ADJUSTMENTS.map((option) => (
-                        <Text
-                          key={option.value}
-                          className={classnames(
-                            styles.adjustChip,
-                            exercise.nextAdjustment === option.value && styles.adjustChipOn
-                          )}
-                          onClick={() =>
-                            patchExerciseInActive(exercise.key, {
-                              nextAdjustment:
-                                exercise.nextAdjustment === option.value ? undefined : option.value
-                            })
-                          }
-                        >
-                          {option.label}
-                        </Text>
-                      ))}
-                    </View>
-                  </View>
-
-                  <View className={styles.settleActions}>
-                    <Text
-                      className={styles.settleNoteToggle}
-                      onClick={() =>
-                        setSettleNoteOpen((prev) => ({
-                          ...prev,
-                          [exercise.key]: !prev[exercise.key]
-                        }))
-                      }
-                    >
-                      {exercise.feelNote?.trim() ? '编辑备注' : '+ 补充备注'}
-                    </Text>
-                    <View
-                      className={styles.feelDone}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        settleExercise(exercise.key);
-                      }}
-                    >
-                      <Text className={styles.feelDoneText}>
-                        {exercise.feel
-                          ? isCardio
-                            ? '完成记录'
-                            : '完成动作记录'
-                          : '跳过，继续下一项'}
+              {autoSummary ? (
+                <View className={styles.actionSummary}>
+                  <View className={styles.actionSummaryMain}>
+                    <Text className={styles.actionSummaryKicker}>ACTION SUMMARY</Text>
+                    <View className={styles.actionSummaryStateRow}>
+                      <View
+                        className={styles.actionSummaryDot}
+                        style={{ backgroundColor: autoSummary.color }}
+                      />
+                      <Text
+                        className={styles.actionSummaryState}
+                        style={{ color: autoSummary.color }}
+                      >
+                        {autoSummary.label}
                       </Text>
                     </View>
+                    <Text className={styles.actionSummaryDetail}>{autoSummary.detail}</Text>
                   </View>
-
-                  {settleNoteOpen[exercise.key] ? (
-                    <Textarea
-                      className={styles.feelNoteInput}
-                      value={exercise.feelNote ?? ''}
-                      maxlength={100}
-                      autoHeight
-                      placeholder="选填：例如第三组第8个、第四组第6个动作变形，肘没夹住"
-                      placeholderStyle="color:#4a4a55"
-                      onInput={(event) =>
-                        patchExerciseInActive(exercise.key, { feelNote: event.detail.value })
-                      }
-                    />
+                  {index < active.exercises.length - 1 ? (
+                    <View
+                      className={styles.actionSummaryNext}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        goToNextExercise(exercise.key);
+                      }}
+                    >
+                      <Text className={styles.actionSummaryNextText}>继续下一项</Text>
+                    </View>
                   ) : null}
                 </View>
               ) : null}

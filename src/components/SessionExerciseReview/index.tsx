@@ -5,6 +5,8 @@ import {
   DISCOMFORT_OPTIONS,
   MUSCLE_FEEL_OPTIONS,
   NEXT_ADJUSTMENT_OPTIONS,
+  SET_EFFORT_OPTIONS,
+  SET_ISSUE_OPTIONS,
   STABILITY_OPTIONS,
   getFeelOption
 } from '@/constants';
@@ -168,47 +170,83 @@ const SessionExerciseReview: React.FC<SessionExerciseReviewProps> = ({
                   ) : null}
                 </View>
               ) : item.sets.length ? (
-                item.sets.map((set, setIndex) => (
-                  <View
-                    key={`${item.key}-${setIndex}`}
-                    className={classnames(
-                      styles.setRow,
-                      set.drop && styles.setRowDrop,
-                      !set.done && styles.setRowSkipped
-                    )}
-                  >
-                    <Text
-                      className={classnames(styles.setIndex, set.drop && styles.setIndexDrop)}
-                    >
-                      {labels[setIndex]}
-                    </Text>
-                    <View className={styles.setWeightField}>
-                      <Text className={styles.setValue}>{formatSetWeight(set)}</Text>
-                      <Text className={styles.setUnit}>kg</Text>
-                    </View>
-                    <Text className={styles.setTimes}>×</Text>
-                    <View className={styles.setRepsField}>
-                      <Text className={styles.setValue}>{set.reps || 0}</Text>
-                      {timed ? <Text className={styles.setUnit}>秒</Text> : null}
-                    </View>
-                    {set.done ? null : <Text className={styles.skipTag}>未做</Text>}
-                    {itemInsight?.setSignals[set.id] ? (
-                      <Text
+                item.sets.map((set, setIndex) => {
+                  const effort = SET_EFFORT_OPTIONS.find(
+                    (option) => option.value === set.effort
+                  );
+                  const issues = (set.issues ?? [])
+                    .map(
+                      (issue) =>
+                        SET_ISSUE_OPTIONS.find((option) => option.value === issue)?.label
+                    )
+                    .filter((value): value is string => Boolean(value));
+                  const hasFeedback = Boolean(effort || issues.length || set.note?.trim());
+                  return (
+                    <View key={`${item.key}-${setIndex}`} className={styles.setBlock}>
+                      <View
                         className={classnames(
-                          styles.setSignal,
-                          itemInsight.setSignals[set.id].tone === 'good' &&
-                            styles.setSignalGood,
-                          itemInsight.setSignals[set.id].tone === 'warn' &&
-                            styles.setSignalWarn,
-                          itemInsight.setSignals[set.id].tone === 'bad' &&
-                            styles.setSignalBad
+                          styles.setRow,
+                          set.drop && styles.setRowDrop,
+                          !set.done && styles.setRowSkipped
                         )}
                       >
-                        {itemInsight.setSignals[set.id].label}
-                      </Text>
-                    ) : null}
-                  </View>
-                ))
+                        <Text
+                          className={classnames(
+                            styles.setIndex,
+                            set.drop && styles.setIndexDrop
+                          )}
+                        >
+                          {labels[setIndex]}
+                        </Text>
+                        <View className={styles.setWeightField}>
+                          <Text className={styles.setValue}>{formatSetWeight(set)}</Text>
+                          <Text className={styles.setUnit}>kg</Text>
+                        </View>
+                        <Text className={styles.setTimes}>×</Text>
+                        <View className={styles.setRepsField}>
+                          <Text className={styles.setValue}>{set.reps || 0}</Text>
+                          {timed ? <Text className={styles.setUnit}>秒</Text> : null}
+                        </View>
+                        {set.done ? null : <Text className={styles.skipTag}>未做</Text>}
+                        {itemInsight?.setSignals[set.id] ? (
+                          <Text
+                            className={classnames(
+                              styles.setSignal,
+                              itemInsight.setSignals[set.id].tone === 'good' &&
+                                styles.setSignalGood,
+                              itemInsight.setSignals[set.id].tone === 'warn' &&
+                                styles.setSignalWarn,
+                              itemInsight.setSignals[set.id].tone === 'bad' &&
+                                styles.setSignalBad
+                            )}
+                          >
+                            {itemInsight.setSignals[set.id].label}
+                          </Text>
+                        ) : null}
+                      </View>
+                      {hasFeedback ? (
+                        <View className={styles.setFeedback}>
+                          {effort ? (
+                            <Text
+                              className={styles.setFeedbackStatus}
+                              style={{ color: effort.color }}
+                            >
+                              本组 {effort.label}
+                            </Text>
+                          ) : null}
+                          {issues.length ? (
+                            <Text className={styles.setFeedbackIssues}>
+                              问题：{issues.join(' · ')}
+                            </Text>
+                          ) : null}
+                          {set.note?.trim() ? (
+                            <Text className={styles.setFeedbackNote}>备注：{set.note}</Text>
+                          ) : null}
+                        </View>
+                      ) : null}
+                    </View>
+                  );
+                })
               ) : (
                 <Text className={styles.setEmpty}>没有记录</Text>
               )}
