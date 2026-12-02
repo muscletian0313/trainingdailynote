@@ -258,7 +258,7 @@ export interface UserProfile {
   restVibrate: boolean;
   /** 是否在计划详情页展示「训练报告」区域 */
   noteEnabled: boolean;
-  /** 完成一组后是否显示余力、问题和备注入口 */
+  /** 完成一组后是否显示组后反馈卡；动作状态由每组反馈自动汇总 */
   feelNotePromptEnabled: boolean;
   /** 新建计划选完主训部位后，是否展示「历史计划推荐」 */
   historyPlanPromptEnabled: boolean;
