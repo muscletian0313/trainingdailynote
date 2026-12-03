@@ -4,7 +4,6 @@ import classnames from 'classnames';
 import { SET_ISSUE_OPTIONS } from '@/constants';
 import type { SetEffort, SetIssueTag, WorkoutSet } from '@/types';
 import { useProfileStore } from '@/store/useProfileStore';
-import SetFeedbackSummary from '@/components/SetFeedbackSummary';
 import styles from './index.module.scss';
 
 const SET_CHECK_OPTIONS: {
@@ -233,8 +232,7 @@ const SetRow: React.FC<SetRowProps> = ({
         </View>
       </View>
 
-      {set.done && feedbackEnabled ? (
-        checkOpen ? (
+      {set.done && feedbackEnabled && checkOpen ? (
           <View
             className={styles.checkSheet}
             onClick={(event) => event.stopPropagation()}
@@ -304,9 +302,11 @@ const SetRow: React.FC<SetRowProps> = ({
               >
                 {hasDetails ? '已记录 · 问题与备注' : '+ 问题与备注'}
               </Text>
-              <Text className={styles.checkCollapse} onClick={() => setCheckOpen(false)}>
-                收起
-              </Text>
+              {selectedEffort ? (
+                <Text className={styles.checkCollapse} onClick={() => setCheckOpen(false)}>
+                  收起
+                </Text>
+              ) : null}
             </View>
 
             {detailOpen ? (
@@ -341,25 +341,6 @@ const SetRow: React.FC<SetRowProps> = ({
               </>
             ) : null}
           </View>
-        ) : (
-          <View
-            className={styles.checkCollapsed}
-            onClick={(event) => {
-              event.stopPropagation();
-              setCheckOpen(true);
-            }}
-          >
-            <View className={styles.checkCollapsedMain}>
-              <Text className={styles.checkCollapsedTitle}>组后反馈 · {label}组</Text>
-              {selectedEffort || hasDetails ? (
-                <SetFeedbackSummary set={set} compact />
-              ) : (
-                <Text className={styles.checkCollapsedMeta}>未记录，点击填写</Text>
-              )}
-            </View>
-            <Text className={styles.checkCollapsedAction}>展开</Text>
-          </View>
-        )
       ) : null}
     </View>
   );
