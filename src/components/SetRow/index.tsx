@@ -50,9 +50,7 @@ interface SetRowProps {
   addedMode?: boolean;
   /** 计时类动作（平板支撑）：这一格填的是秒数，不是次数 */
   timed?: boolean;
-  /** 只有动作最后一组才允许弹出 ACTION CHECK */
-  allowFeedback: boolean;
-  /** 页面级强制展开：动作重建后仍能恢复最后一组反馈 */
+  /** 页面级强制展开：动作重建后仍能恢复本组反馈 */
   forceOpen?: boolean;
   onPatch: (patch: Partial<WorkoutSet>) => void;
   onToggle: () => void;
@@ -70,7 +68,6 @@ const SetRow: React.FC<SetRowProps> = ({
   assist = false,
   addedMode = false,
   timed = false,
-  allowFeedback,
   forceOpen = false,
   onPatch,
   onToggle,
@@ -82,7 +79,7 @@ const SetRow: React.FC<SetRowProps> = ({
   const bodyWeight = useProfileStore((state) => state.profile.weight ?? 0);
   const feedbackEnabled = useProfileStore(
     (state) => state.profile.feelNotePromptEnabled
-  ) && allowFeedback;
+  );
   const updateProfile = useProfileStore((state) => state.updateProfile);
   const detailsDefaultOpen = useProfileStore(
     (state) => state.profile.setFeedbackDetailsOpen ?? true

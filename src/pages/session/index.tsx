@@ -617,19 +617,16 @@ const SessionPage: React.FC = () => {
   ) => {
     const list = active?.exercises ?? [];
     const exercise = list.find((item) => item.key === exerciseKey);
-    const isLastSet = exercise?.sets[exercise.sets.length - 1]?.id === setId;
-    const deferRestForFeedback = Boolean(
-      isLastSet && profile.feelNotePromptEnabled
-    );
-    if (!wasDone && isLastSet && profile.feelNotePromptEnabled) {
+    const deferRestForFeedback = profile.feelNotePromptEnabled;
+    if (!wasDone && profile.feelNotePromptEnabled) {
       setPendingFeedbackSetId(setId);
     } else if (wasDone) {
       setPendingFeedbackSetId((current) => (current === setId ? null : current));
     }
     // 先固定当前动作，再写入完成状态。Zustand 更新会立即触发外部渲染，
-    // 如果顺序反过来，动作可能先自动收起到下一项，最后一组的反馈状态随之丢失。
+    // 如果顺序反过来，动作可能先自动收起，当前组的反馈状态随之丢失。
     setFocusKey(
-      !wasDone && isLastSet && profile.feelNotePromptEnabled ? exerciseKey : null
+      !wasDone && profile.feelNotePromptEnabled ? exerciseKey : null
     );
     toggleSetDone(exerciseKey, setId);
     if (wasDone) {
@@ -1595,7 +1592,6 @@ const SessionPage: React.FC = () => {
                         assist={assist}
                         addedMode={addedMode}
                         timed={isTimedExercise(exercise.exerciseId)}
-                        allowFeedback={setIndex === exercise.sets.length - 1}
                         forceOpen={pendingFeedbackSetId === set.id}
                         onPatch={(patch) => handleSetPatch(exercise, set, patch)}
                         onEditEnd={handleEditEnd}
