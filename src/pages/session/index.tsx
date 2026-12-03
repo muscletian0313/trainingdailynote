@@ -562,25 +562,18 @@ const SessionPage: React.FC = () => {
     setVariantEditKey(null);
   };
 
-  const startRest = (seconds: number, force = false) => {
+  const startRest = (seconds: number) => {
     if (!profile.restEnabled || !seconds) return;
-    // 开启组后反馈时，先完成 ACTION CHECK，再由确认按钮启动组间歇。
-    if (profile.feelNotePromptEnabled && !force) return;
     const endAt = Date.now() + seconds * 1000;
     setRest({ endAt, total: seconds });
     setRestMinimized(false);
     setRestTimer({ endAt, total: seconds });
   };
 
-  /** ACTION CHECK 确认：还有后续组就进入组间歇，否则推进下一动作 */
-  const confirmSetFeedback = (exerciseKey: string, restSeconds: number) => {
-    const exercise = active?.exercises.find((item) => item.key === exerciseKey);
-    const hasRemaining = exercise?.sets.some((set) => !set.done) ?? false;
-    if (hasRemaining) {
-      startRest(restSeconds, true);
-      return;
-    }
+  /** ACTION CHECK 确认后收起反馈，进入组间歇并推进到下一组/动作 */
+  const confirmSetFeedback = (restSeconds: number) => {
     setFocusKey(null);
+    startRest(restSeconds);
   };
 
   /** 结束间歇计时（手动完成 / 跳过时不再提醒） */
@@ -616,11 +609,16 @@ const SessionPage: React.FC = () => {
   ) => {
     const list = active?.exercises ?? [];
     const exercise = list.find((item) => item.key === exerciseKey);
+    const isLastSet = exercise?.sets[exercise.sets.length - 1]?.id === setId;
+    const deferRestForFeedback = Boolean(
+      isLastSet && profile.feelNotePromptEnabled
+    );
     toggleSetDone(exerciseKey, setId);
     // 最后一组完成后保留 ACTION CHECK，让用户能补录本组状态；
     // 关闭组后反馈时仍按原逻辑直接推进到下一动作。
-    const willFinish = exercise?.sets.every((set) => set.id === setId || set.done) ?? false;
-    setFocusKey(!wasDone && willFinish && profile.feelNotePromptEnabled ? exerciseKey : null);
+    setFocusKey(
+      !wasDone && isLastSet && profile.feelNotePromptEnabled ? exerciseKey : null
+    );
     if (wasDone) {
       return;
     }
@@ -643,14 +641,16 @@ const SessionPage: React.FC = () => {
           return;
         }
         const moreWork = members.some((item) => item.sets.some((set) => !set.done));
-        if (moreWork) startRest(members[members.length - 1].restSeconds);
+        if (moreWork && !deferRestForFeedback) {
+          startRest(members[members.length - 1].restSeconds);
+        }
         return;
       }
     }
     // 组间歇只作用于「单个动作内部」：该动作还有没做完的组才计时；
     // 最后一组做完就结束，换下一个动作的间隙不计时
     const hasRemaining = !!exercise?.sets.some((set) => set.id !== setId && !set.done);
-    if (hasRemaining) startRest(restSeconds);
+    if (hasRemaining && !deferRestForFeedback) startRest(restSeconds);
   };
 
   /** 点某一组的 ✕：还有别的组就删这一组，只剩这一组时等同于把该动作移出本次训练 */
@@ -1582,19 +1582,17 @@ const SessionPage: React.FC = () => {
                         assist={assist}
                         addedMode={addedMode}
                         timed={isTimedExercise(exercise.exerciseId)}
+                        allowFeedback={setIndex === exercise.sets.length - 1}
                         onPatch={(patch) => handleSetPatch(exercise, set, patch)}
                         onEditEnd={handleEditEnd}
                         onToggle={() =>
                           handleToggleSet(exercise.key, set.id, set.done, exercise.restSeconds)
                         }
                         onConfirm={() =>
-                          confirmSetFeedback(exercise.key, exercise.restSeconds)
+                          confirmSetFeedback(exercise.restSeconds)
                         }
                         confirmText={
-                          profile.restEnabled &&
-                          exercise.sets.some((item) => item.id !== set.id && !item.done)
-                            ? '确认，进入组间歇'
-                            : '确认完成'
+                          profile.restEnabled ? '确认，进入组间歇' : '确认完成'
                         }
                         onRemove={() =>
                           handleSetRemove(exercise.key, set.id, info ? info.name : '该动作')
