@@ -263,10 +263,11 @@ const SetRow: React.FC<SetRowProps> = ({
       </View>
 
       {set.done && feedbackEnabled && checkOpen ? (
-          <View
-            className={styles.checkSheet}
-            onClick={(event) => event.stopPropagation()}
-          >
+        <View
+          className={styles.checkMask}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <View className={styles.checkSheet}>
             <View className={styles.checkHead}>
               <View className={styles.checkTitleWrap}>
                 <Text className={styles.checkKicker}>ACTION CHECK</Text>
@@ -369,6 +370,7 @@ const SetRow: React.FC<SetRowProps> = ({
               <Text className={styles.checkConfirmText}>{confirmText}</Text>
             </View>
           </View>
+        </View>
       ) : null}
     </View>
   );
