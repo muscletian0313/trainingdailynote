@@ -182,6 +182,10 @@ const SessionPage: React.FC = () => {
   const [now, setNow] = useState(Date.now());
   /** 手动点开某个折叠动作时临时聚焦；为空则跟随自动推进 */
   const [focusKey, setFocusKey] = useState<string | null>(null);
+  /** 最后一组 ACTION CHECK 待确认的组：保证动作重建后仍然展开 */
+  const [pendingFeedbackSetId, setPendingFeedbackSetId] = useState<string | null>(
+    null
+  );
   /** 长时间没操作时弹出的提醒 */
   const [idleAlert, setIdleAlert] = useState(false);
   /** 改完某组后出现的「应用到后续组」卡片 */
@@ -207,6 +211,9 @@ const SessionPage: React.FC = () => {
   /** 暂停中不计入「没操作」，用 ref 供定时器读取最新值 */
   const pausedRef = useRef(false);
   pausedRef.current = isSessionPaused(active);
+  useEffect(() => {
+    if (!profile.feelNotePromptEnabled) setPendingFeedbackSetId(null);
+  }, [profile.feelNotePromptEnabled]);
   /** 结束训练跳转中：finishActive 会把 active 清空，期间不要闪「没有进行中训练」空态 */
   const finishingRef = useRef(false);
 
@@ -571,7 +578,8 @@ const SessionPage: React.FC = () => {
   };
 
   /** ACTION CHECK 确认后收起反馈，进入组间歇并推进到下一组/动作 */
-  const confirmSetFeedback = (restSeconds: number) => {
+  const confirmSetFeedback = (setId: string, restSeconds: number) => {
+    setPendingFeedbackSetId((current) => (current === setId ? null : current));
     setFocusKey(null);
     startRest(restSeconds);
   };
@@ -613,6 +621,11 @@ const SessionPage: React.FC = () => {
     const deferRestForFeedback = Boolean(
       isLastSet && profile.feelNotePromptEnabled
     );
+    if (!wasDone && isLastSet && profile.feelNotePromptEnabled) {
+      setPendingFeedbackSetId(setId);
+    } else if (wasDone) {
+      setPendingFeedbackSetId((current) => (current === setId ? null : current));
+    }
     // 先固定当前动作，再写入完成状态。Zustand 更新会立即触发外部渲染，
     // 如果顺序反过来，动作可能先自动收起到下一项，最后一组的反馈状态随之丢失。
     setFocusKey(
@@ -1583,13 +1596,14 @@ const SessionPage: React.FC = () => {
                         addedMode={addedMode}
                         timed={isTimedExercise(exercise.exerciseId)}
                         allowFeedback={setIndex === exercise.sets.length - 1}
+                        forceOpen={pendingFeedbackSetId === set.id}
                         onPatch={(patch) => handleSetPatch(exercise, set, patch)}
                         onEditEnd={handleEditEnd}
                         onToggle={() =>
                           handleToggleSet(exercise.key, set.id, set.done, exercise.restSeconds)
                         }
                         onConfirm={() =>
-                          confirmSetFeedback(exercise.restSeconds)
+                          confirmSetFeedback(set.id, exercise.restSeconds)
                         }
                         confirmText={
                           profile.restEnabled ? '确认，进入组间歇' : '确认完成'

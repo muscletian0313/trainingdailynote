@@ -52,6 +52,8 @@ interface SetRowProps {
   timed?: boolean;
   /** 只有动作最后一组才允许弹出 ACTION CHECK */
   allowFeedback: boolean;
+  /** 页面级强制展开：动作重建后仍能恢复最后一组反馈 */
+  forceOpen?: boolean;
   onPatch: (patch: Partial<WorkoutSet>) => void;
   onToggle: () => void;
   onRemove: () => void;
@@ -69,6 +71,7 @@ const SetRow: React.FC<SetRowProps> = ({
   addedMode = false,
   timed = false,
   allowFeedback,
+  forceOpen = false,
   onPatch,
   onToggle,
   onRemove,
@@ -98,7 +101,9 @@ const SetRow: React.FC<SetRowProps> = ({
   const [repsText, setRepsText] = useState(set.reps ? String(set.reps) : '');
   const [detailOpen, setDetailOpen] = useState(detailsDefaultOpen);
   const [noteText, setNoteText] = useState(set.note ?? '');
-  const [checkOpen, setCheckOpen] = useState(false);
+  const [checkOpen, setCheckOpen] = useState(
+    Boolean(forceOpen && set.done && feedbackEnabled)
+  );
   const previousDoneRef = useRef(set.done);
 
   useEffect(() => {
@@ -119,6 +124,12 @@ const SetRow: React.FC<SetRowProps> = ({
     }
     previousDoneRef.current = set.done;
   }, [feedbackEnabled, set.done]);
+
+  useEffect(() => {
+    if (forceOpen && set.done && feedbackEnabled) {
+      setCheckOpen(true);
+    }
+  }, [feedbackEnabled, forceOpen, set.done]);
 
   const handleWeight = (value: string) => {
     setWeightText(value);
@@ -154,7 +165,7 @@ const SetRow: React.FC<SetRowProps> = ({
   const feedbackReady = set.done && feedbackEnabled && Boolean(selectedEffort);
 
   const handleDoneClick = () => {
-    if (feedbackReady) {
+    if (set.done && feedbackEnabled) {
       setCheckOpen(true);
       return;
     }
