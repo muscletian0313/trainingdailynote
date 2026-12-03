@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Input, Switch, Textarea } from '@tarojs/components';
+import { View, Text, Input, Textarea } from '@tarojs/components';
 import classnames from 'classnames';
 import { SET_ISSUE_OPTIONS } from '@/constants';
 import type { SetEffort, SetIssueTag, WorkoutSet } from '@/types';
@@ -53,6 +53,9 @@ interface SetRowProps {
   onPatch: (patch: Partial<WorkoutSet>) => void;
   onToggle: () => void;
   onRemove: () => void;
+  /** 确认本组状态并结束后，进入组间歇或下一组 */
+  onConfirm: () => void;
+  confirmText: string;
   /** 输入结束（失焦）：用于「键盘收起后再显示应用到后续组」 */
   onEditEnd?: () => void;
 }
@@ -66,6 +69,8 @@ const SetRow: React.FC<SetRowProps> = ({
   onPatch,
   onToggle,
   onRemove,
+  onConfirm,
+  confirmText,
   onEditEnd
 }) => {
   const bodyWeight = useProfileStore((state) => state.profile.weight ?? 0);
@@ -73,6 +78,9 @@ const SetRow: React.FC<SetRowProps> = ({
     (state) => state.profile.feelNotePromptEnabled
   );
   const updateProfile = useProfileStore((state) => state.updateProfile);
+  const detailsDefaultOpen = useProfileStore(
+    (state) => state.profile.setFeedbackDetailsOpen ?? true
+  );
   /** 只有辅助类的「−」放在输入框里（负号是数值的一部分）；
       负重档的体重统一写在列标题上，行内只留额外负重，避免每行都挤一段「70+」 */
   const hasSign = assist;
@@ -85,7 +93,7 @@ const SetRow: React.FC<SetRowProps> = ({
 
   const [weightText, setWeightText] = useState(() => toText(set));
   const [repsText, setRepsText] = useState(set.reps ? String(set.reps) : '');
-  const [detailOpen, setDetailOpen] = useState(false);
+  const [detailOpen, setDetailOpen] = useState(detailsDefaultOpen);
   const [noteText, setNoteText] = useState(set.note ?? '');
   const [checkOpen, setCheckOpen] = useState(false);
   const previousDoneRef = useRef(set.done);
@@ -94,10 +102,10 @@ const SetRow: React.FC<SetRowProps> = ({
     setWeightText(toText(set));
     setRepsText(set.reps ? String(set.reps) : '');
     setNoteText(set.note ?? '');
-    setDetailOpen(false);
+    setDetailOpen(detailsDefaultOpen);
     // 仅在切换不同的组时重置输入内容
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [set.id]);
+  }, [detailsDefaultOpen, set.id]);
 
   useEffect(() => {
     if (set.done && !previousDoneRef.current && feedbackEnabled) {
@@ -130,6 +138,12 @@ const SetRow: React.FC<SetRowProps> = ({
       ? issueValues.filter((item) => item !== value)
       : [...issueValues, value];
     onPatch({ issues: issues.length ? issues : undefined });
+  };
+
+  const toggleDetails = () => {
+    const next = !detailOpen;
+    setDetailOpen(next);
+    if (!next) updateProfile({ setFeedbackDetailsOpen: false });
   };
 
   const selectedEffort = SET_CHECK_OPTIONS.find((option) => option.value === set.effort);
@@ -242,20 +256,9 @@ const SetRow: React.FC<SetRowProps> = ({
                 <Text className={styles.checkKicker}>ACTION CHECK</Text>
                 <Text className={styles.checkTitle}>这组练得怎么样？</Text>
               </View>
-              <View className={styles.checkSwitchWrap}>
-                <Text className={styles.checkSwitchLabel}>组后反馈</Text>
-                <Switch
-                  checked={feedbackEnabled}
-                  color="#ff6b2c"
-                  onChange={(event) => {
-                    updateProfile({ feelNotePromptEnabled: event.detail.value });
-                    if (!event.detail.value) setCheckOpen(false);
-                  }}
-                />
-              </View>
             </View>
 
-            <Text className={styles.checkHint}>可选，选择后自动收起并汇总到训练复盘</Text>
+            <Text className={styles.checkHint}>可选，确认后收起并继续下一组</Text>
             <View className={styles.checkFeelRow}>
               {SET_CHECK_OPTIONS.map((option) => {
                 const active = set.effort === option.value;
@@ -276,7 +279,6 @@ const SetRow: React.FC<SetRowProps> = ({
                     }
                     onClick={() => {
                       onPatch({ effort: active ? undefined : option.value });
-                      setCheckOpen(false);
                     }}
                   >
                     <Text className={styles.checkFeelEmoji}>{option.emoji}</Text>
@@ -298,15 +300,10 @@ const SetRow: React.FC<SetRowProps> = ({
                   styles.checkDetailLink,
                   detailOpen && styles.checkDetailLinkOn
                 )}
-                onClick={() => setDetailOpen((value) => !value)}
+                onClick={toggleDetails}
               >
                 {hasDetails ? '已记录 · 问题与备注' : '+ 问题与备注'}
               </Text>
-              {selectedEffort ? (
-                <Text className={styles.checkCollapse} onClick={() => setCheckOpen(false)}>
-                  收起
-                </Text>
-              ) : null}
             </View>
 
             {detailOpen ? (
@@ -340,6 +337,16 @@ const SetRow: React.FC<SetRowProps> = ({
                 />
               </>
             ) : null}
+
+            <View
+              className={styles.checkConfirm}
+              onClick={() => {
+                setCheckOpen(false);
+                onConfirm();
+              }}
+            >
+              <Text className={styles.checkConfirmText}>{confirmText}</Text>
+            </View>
           </View>
       ) : null}
     </View>

@@ -260,6 +260,8 @@ export interface UserProfile {
   noteEnabled: boolean;
   /** 完成一组后是否显示 ACTION CHECK，记录状态、问题和备注 */
   feelNotePromptEnabled: boolean;
+  /** 组后反馈里的“问题与备注”默认是否展开；用户收起一次后保持收起 */
+  setFeedbackDetailsOpen: boolean;
   /** 新建计划选完主训部位后，是否展示「历史计划推荐」 */
   historyPlanPromptEnabled: boolean;
   /** 完成新手问卷的时间戳（存在即表示已引导过） */

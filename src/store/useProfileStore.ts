@@ -15,6 +15,7 @@ export const DEFAULT_PROFILE: UserProfile = {
   restVibrate: false,
   noteEnabled: true,
   feelNotePromptEnabled: true,
+  setFeedbackDetailsOpen: true,
   historyPlanPromptEnabled: true
 };
 

@@ -562,12 +562,25 @@ const SessionPage: React.FC = () => {
     setVariantEditKey(null);
   };
 
-  const startRest = (seconds: number) => {
+  const startRest = (seconds: number, force = false) => {
     if (!profile.restEnabled || !seconds) return;
+    // 开启组后反馈时，先完成 ACTION CHECK，再由确认按钮启动组间歇。
+    if (profile.feelNotePromptEnabled && !force) return;
     const endAt = Date.now() + seconds * 1000;
     setRest({ endAt, total: seconds });
     setRestMinimized(false);
     setRestTimer({ endAt, total: seconds });
+  };
+
+  /** ACTION CHECK 确认：还有后续组就进入组间歇，否则推进下一动作 */
+  const confirmSetFeedback = (exerciseKey: string, restSeconds: number) => {
+    const exercise = active?.exercises.find((item) => item.key === exerciseKey);
+    const hasRemaining = exercise?.sets.some((set) => !set.done) ?? false;
+    if (hasRemaining) {
+      startRest(restSeconds, true);
+      return;
+    }
+    setFocusKey(null);
   };
 
   /** 结束间歇计时（手动完成 / 跳过时不再提醒） */
@@ -1573,6 +1586,15 @@ const SessionPage: React.FC = () => {
                         onEditEnd={handleEditEnd}
                         onToggle={() =>
                           handleToggleSet(exercise.key, set.id, set.done, exercise.restSeconds)
+                        }
+                        onConfirm={() =>
+                          confirmSetFeedback(exercise.key, exercise.restSeconds)
+                        }
+                        confirmText={
+                          profile.restEnabled &&
+                          exercise.sets.some((item) => item.id !== set.id && !item.done)
+                            ? '确认，进入组间歇'
+                            : '确认完成'
                         }
                         onRemove={() =>
                           handleSetRemove(exercise.key, set.id, info ? info.name : '该动作')
