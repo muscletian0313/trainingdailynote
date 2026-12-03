@@ -613,12 +613,12 @@ const SessionPage: React.FC = () => {
     const deferRestForFeedback = Boolean(
       isLastSet && profile.feelNotePromptEnabled
     );
-    toggleSetDone(exerciseKey, setId);
-    // 最后一组完成后保留 ACTION CHECK，让用户能补录本组状态；
-    // 关闭组后反馈时仍按原逻辑直接推进到下一动作。
+    // 先固定当前动作，再写入完成状态。Zustand 更新会立即触发外部渲染，
+    // 如果顺序反过来，动作可能先自动收起到下一项，最后一组的反馈状态随之丢失。
     setFocusKey(
       !wasDone && isLastSet && profile.feelNotePromptEnabled ? exerciseKey : null
     );
+    toggleSetDone(exerciseKey, setId);
     if (wasDone) {
       return;
     }

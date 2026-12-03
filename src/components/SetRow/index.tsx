@@ -158,6 +158,11 @@ const SetRow: React.FC<SetRowProps> = ({
       setCheckOpen(true);
       return;
     }
+    // 小程序端不要依赖「done 变化后再由副作用展开」，点击时直接打开，
+    // 避免最后一组完成后动作自动收起导致 ACTION CHECK 丢失。
+    if (!set.done && feedbackEnabled) {
+      setCheckOpen(true);
+    }
     onToggle();
   };
 
