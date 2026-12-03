@@ -521,8 +521,8 @@ const SessionPage: React.FC = () => {
           ? []
           : [
               profile.feelNotePromptEnabled
-                ? '组后反馈：已开启（点此关闭）'
-                : '组后反馈：已关闭（点此开启）'
+                ? '关闭组后反馈'
+                : '开启组后反馈'
             ]),
         // 有氧动作不设组间休息，也没有递减组
         ...(moreIsCardio
@@ -688,7 +688,7 @@ const SessionPage: React.FC = () => {
     if (!moreExercise) return;
     const key = moreExercise.key;
     const name = getExerciseById(moreExercise.exerciseId)?.name ?? '该动作';
-    if (action.startsWith('组后反馈：')) {
+    if (action === '开启组后反馈' || action === '关闭组后反馈') {
       const next = !profile.feelNotePromptEnabled;
       updateProfile({ feelNotePromptEnabled: next });
       showToast({
