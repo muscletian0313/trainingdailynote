@@ -142,6 +142,7 @@ const SessionPage: React.FC = () => {
   const updateSetInActive = useSessionStore((state) => state.updateSetInActive);
   const toggleSetDone = useSessionStore((state) => state.toggleSetDone);
   const profile = useProfileStore((state) => state.profile);
+  const updateProfile = useProfileStore((state) => state.updateProfile);
 
   const router = useRouter();
   /** 点「继续训练」进来才定位到在做的那组；刚开练第一次进来停在页面顶部 */
@@ -516,6 +517,13 @@ const SessionPage: React.FC = () => {
     : false;
   const moreItems = moreExercise
     ? [
+        ...(moreIsCardio
+          ? []
+          : [
+              profile.feelNotePromptEnabled
+                ? '组后反馈：已开启（点此关闭）'
+                : '组后反馈：已关闭（点此开启）'
+            ]),
         // 有氧动作不设组间休息，也没有递减组
         ...(moreIsCardio
           ? ['替换动作', '移动']
@@ -680,6 +688,15 @@ const SessionPage: React.FC = () => {
     if (!moreExercise) return;
     const key = moreExercise.key;
     const name = getExerciseById(moreExercise.exerciseId)?.name ?? '该动作';
+    if (action.startsWith('组后反馈：')) {
+      const next = !profile.feelNotePromptEnabled;
+      updateProfile({ feelNotePromptEnabled: next });
+      showToast({
+        title: next ? '组后反馈已开启' : '组后反馈已关闭',
+        icon: 'none'
+      });
+      return;
+    }
     if (action === '替换动作') {
       setReplaceKey(key);
       return;

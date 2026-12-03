@@ -388,32 +388,3 @@
   font-weight: 700;
   color: $color-primary;
 }
-
-.checkOffSheet {
-  display: flex;
-  align-items: center;
-  margin-top: 10rpx;
-  padding: 12rpx 16rpx;
-  border: 2rpx solid $color-border;
-  border-radius: $radius-sm;
-  background: $color-surface-weak;
-}
-
-.checkOffMain {
-  flex: 1;
-  min-width: 0;
-}
-
-.checkOffTitle {
-  display: block;
-  font-size: 20rpx;
-  font-weight: 800;
-  color: $color-text-secondary;
-}
-
-.checkOffHint {
-  display: block;
-  margin-top: 2rpx;
-  font-size: 18rpx;
-  color: $color-text-tertiary;
-}

@@ -423,8 +423,8 @@ const MinePage: React.FC = () => {
         </View>
         <View className={styles.row}>
           <View>
-            <Text className={styles.rowLabel}>组后感受记录</Text>
-            <Text className={styles.rowSub}>每组完成后显示 ACTION CHECK，记录状态、问题和备注</Text>
+            <Text className={styles.rowLabel}>组后反馈</Text>
+            <Text className={styles.rowSub}>默认开启；关闭后可从动作右上角“···”重新打开</Text>
           </View>
           <View className={styles.rowValue}>
             <Switch

@@ -210,25 +210,8 @@ const SetRow: React.FC<SetRowProps> = ({
         </View>
       </View>
 
-      {set.done ? (
-        !feedbackEnabled ? (
-          <View
-            className={styles.checkOffSheet}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <View className={styles.checkOffMain}>
-              <Text className={styles.checkOffTitle}>组后反馈已关闭</Text>
-              <Text className={styles.checkOffHint}>需要时打开，记录本组状态</Text>
-            </View>
-            <Switch
-              checked={feedbackEnabled}
-              color="#ff6b2c"
-              onChange={(event) =>
-                updateProfile({ feelNotePromptEnabled: event.detail.value })
-              }
-            />
-          </View>
-        ) : checkOpen ? (
+      {set.done && feedbackEnabled ? (
+        checkOpen ? (
           <View
             className={styles.checkSheet}
             onClick={(event) => event.stopPropagation()}
