@@ -310,15 +310,20 @@ const SetRow: React.FC<SetRowProps> = ({
               })}
             </View>
 
-            <View className={styles.checkTools}>
+            <View className={styles.checkDetailsHead} onClick={toggleDetails}>
+              <View className={styles.checkDetailsCopy}>
+                <Text className={styles.checkDetailsTitle}>问题与备注</Text>
+                <Text className={styles.checkDetailsHint}>
+                  {hasDetails ? '本组已记录' : '选填，可记录问题和感受'}
+                </Text>
+              </View>
               <Text
                 className={classnames(
-                  styles.checkDetailLink,
-                  detailOpen && styles.checkDetailLinkOn
+                  styles.checkDetailsAction,
+                  detailOpen && styles.checkDetailsActionOpen
                 )}
-                onClick={toggleDetails}
               >
-                {hasDetails ? '已记录 · 问题与备注' : '+ 问题与备注'}
+                {detailOpen ? '收起' : '展开'}
               </Text>
             </View>
 

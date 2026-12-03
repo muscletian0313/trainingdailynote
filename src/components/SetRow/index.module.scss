@@ -285,19 +285,48 @@
   color: $color-text-tertiary;
 }
 
-.checkTools {
+.checkDetailsHead {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  margin-top: 12rpx;
+  margin-top: 14rpx;
+  padding: 12rpx 14rpx;
+  border: 2rpx solid $color-border;
+  border-radius: $radius-sm;
+  background: rgba(255, 255, 255, 0.025);
+
+  &:active {
+    background: $color-bg-hover;
+  }
 }
 
-.checkDetailLink {
-  font-size: 20rpx;
+.checkDetailsCopy {
+  flex: 1;
+  min-width: 0;
+}
+
+.checkDetailsTitle {
+  display: block;
+  font-size: 21rpx;
+  font-weight: 800;
+  color: $color-text-primary;
+}
+
+.checkDetailsHint {
+  display: block;
+  margin-top: 2rpx;
+  font-size: 18rpx;
   color: $color-text-tertiary;
 }
 
-.checkDetailLinkOn {
+.checkDetailsAction {
+  flex-shrink: 0;
+  margin-left: $spacing-sm;
+  font-size: 19rpx;
+  font-weight: 700;
+  color: $color-text-tertiary;
+}
+
+.checkDetailsActionOpen {
   color: $color-primary;
 }
 

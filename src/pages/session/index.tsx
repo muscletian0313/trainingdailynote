@@ -578,9 +578,27 @@ const SessionPage: React.FC = () => {
   };
 
   /** ACTION CHECK 确认后收起反馈，进入组间歇并推进到下一组/动作 */
-  const confirmSetFeedback = (setId: string, restSeconds: number) => {
+  const confirmSetFeedback = (
+    exerciseKey: string,
+    setId: string,
+    restSeconds: number,
+    isLastSet: boolean
+  ) => {
     setPendingFeedbackSetId((current) => (current === setId ? null : current));
     setFocusKey(null);
+    if (isLastSet) {
+      const list = active?.exercises ?? [];
+      const index = list.findIndex((item) => item.key === exerciseKey);
+      const next = index >= 0 ? list[index + 1] : undefined;
+      if (next) {
+        setFocusKey(next.key);
+        setTimeout(
+          () => pageScrollTo({ selector: `#ex-${next.key}`, duration: 250 }),
+          60
+        );
+      }
+      return;
+    }
     startRest(restSeconds);
   };
 
@@ -1599,10 +1617,17 @@ const SessionPage: React.FC = () => {
                           handleToggleSet(exercise.key, set.id, set.done, exercise.restSeconds)
                         }
                         onConfirm={() =>
-                          confirmSetFeedback(set.id, exercise.restSeconds)
+                          confirmSetFeedback(
+                            exercise.key,
+                            set.id,
+                            exercise.restSeconds,
+                            setIndex === exercise.sets.length - 1
+                          )
                         }
                         confirmText={
-                          profile.restEnabled ? '确认，进入组间歇' : '确认完成'
+                          profile.restEnabled && setIndex < exercise.sets.length - 1
+                            ? '确认，进入组间歇'
+                            : '确认完成'
                         }
                         onRemove={() =>
                           handleSetRemove(exercise.key, set.id, info ? info.name : '该动作')
