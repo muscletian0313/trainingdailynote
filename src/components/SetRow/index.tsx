@@ -135,6 +135,24 @@ const SetRow: React.FC<SetRowProps> = ({
 
   const selectedEffort = SET_CHECK_OPTIONS.find((option) => option.value === set.effort);
   const hasDetails = issueValues.length > 0 || Boolean(noteText.trim());
+  const feedbackReady = set.done && feedbackEnabled && Boolean(selectedEffort);
+
+  const handleDoneClick = () => {
+    if (feedbackReady) {
+      setCheckOpen(true);
+      return;
+    }
+    onToggle();
+  };
+
+  const handleSecondaryAction = () => {
+    if (feedbackReady) {
+      setDetailOpen(true);
+      setCheckOpen(true);
+      return;
+    }
+    onRemove();
+  };
 
   return (
     <View className={styles.wrap}>
@@ -188,7 +206,7 @@ const SetRow: React.FC<SetRowProps> = ({
                 }
               : undefined
           }
-          onClick={onToggle}
+          onClick={handleDoneClick}
         >
           <Text
             className={classnames(
@@ -205,8 +223,13 @@ const SetRow: React.FC<SetRowProps> = ({
           </Text>
         </View>
 
-        <View className={styles.remove} onClick={onRemove}>
-          <Text className={styles.removeText}>✕</Text>
+        <View
+          className={classnames(styles.remove, feedbackReady && styles.noteEntry)}
+          onClick={handleSecondaryAction}
+        >
+          <Text className={classnames(styles.removeText, feedbackReady && styles.noteEntryText)}>
+            {feedbackReady ? '备' : '✕'}
+          </Text>
         </View>
       </View>
 

@@ -175,6 +175,18 @@
   line-height: 1;
 }
 
+.noteEntry {
+  border: 2rpx solid rgba(255, 107, 44, 0.5);
+  border-radius: $radius-sm;
+  background: rgba(255, 107, 44, 0.1);
+}
+
+.noteEntryText {
+  font-size: 21rpx;
+  font-weight: 800;
+  color: $color-primary;
+}
+
 /* 每组完成后展开的完整组后状态卡：把动作结算页下放到每一组 */
 .checkSheet {
   margin-top: 12rpx;
