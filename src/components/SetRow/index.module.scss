@@ -188,14 +188,30 @@
 }
 
 /* 每组完成后展开的完整组后状态卡：把动作结算页下放到每一组 */
+.checkMask {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 160;
+  padding: $spacing-lg;
+  box-sizing: border-box;
+  background: rgba(0, 0, 0, 0.65);
+  @include flex-center;
+}
+
 .checkSheet {
-  margin-top: 12rpx;
-  padding: 18rpx;
-  border: 2rpx solid rgba(255, 107, 44, 0.34);
+  width: 620rpx;
+  min-height: 832rpx;
+  max-height: 86vh;
+  padding: $spacing-lg;
+  box-sizing: border-box;
   border-radius: $radius-lg;
-  background:
-    radial-gradient(circle at 100% 0%, rgba(255, 107, 44, 0.16), transparent 38%),
-    $color-bg-input;
+  background: $color-bg-card;
+  box-shadow: $shadow-popup;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .checkHead {
