@@ -749,32 +749,44 @@ const PlanDetailPage: React.FC = () => {
             </>
           ) : (
             <>
-              {listExercises.length ? (
-                <View
-                  className={classnames(styles.bottomBtn, styles.bottomBtnGhost)}
-                  onClick={copyPlan}
-                >
-                  <Text className={styles.bottomBtnTextGhost}>复制并新建</Text>
-                </View>
-              ) : null}
               {planRunning ? (
-                <View
-                  className={classnames(styles.bottomBtn, styles.bottomBtnPrimary)}
-                  onClick={() => navigateTo({ url: '/pages/session/index?resume=1' })}
-                >
-                  <Text className={styles.bottomBtnTextPrimary}>继续训练</Text>
-                </View>
+                <>
+                  {listExercises.length ? (
+                    <View
+                      className={classnames(styles.bottomBtn, styles.bottomBtnGhost)}
+                      onClick={copyPlan}
+                    >
+                      <Text className={styles.bottomBtnTextGhost}>复制并新建</Text>
+                    </View>
+                  ) : null}
+                  <View
+                    className={classnames(styles.bottomBtn, styles.bottomBtnPrimary)}
+                    onClick={() => navigateTo({ url: '/pages/session/index?resume=1' })}
+                  >
+                    <Text className={styles.bottomBtnTextPrimary}>继续训练</Text>
+                  </View>
+                </>
               ) : (
-                <Button
-                  className={classnames(
-                    styles.bottomBtn,
-                    styles.bottomBtnPrimary,
-                    styles.bottomShareBtn
-                  )}
-                  openType="share"
-                >
-                  <Text className={styles.bottomBtnTextPrimary}>分享</Text>
-                </Button>
+                <>
+                  <Button
+                    className={classnames(
+                      styles.bottomBtn,
+                      styles.bottomBtnGhost,
+                      styles.bottomShareBtn
+                    )}
+                    openType="share"
+                  >
+                    <Text className={styles.bottomBtnTextGhost}>分享</Text>
+                  </Button>
+                  {listExercises.length ? (
+                    <View
+                      className={classnames(styles.bottomBtn, styles.bottomBtnPrimary)}
+                      onClick={copyPlan}
+                    >
+                      <Text className={styles.bottomBtnTextPrimary}>复制并新建</Text>
+                    </View>
+                  ) : null}
+                </>
               )}
             </>
           )}

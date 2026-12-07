@@ -55,6 +55,7 @@ function normalizePlans(plans: StoredPlan[]): Plan[] {
 interface PlanState {
   plans: Plan[];
   addPlan: (plan: Plan) => void;
+  restorePlan: (plan: Plan, index: number) => void;
   updatePlan: (plan: Plan) => void;
   removePlan: (id: string) => void;
   clearPlans: () => void;
@@ -64,6 +65,12 @@ export const usePlanStore = create<PlanState>((set, get) => ({
   plans: normalizePlans(loadJSON<StoredPlan[]>(STORAGE_KEYS.plans, [])),
   addPlan: (plan) => {
     const plans = [plan, ...get().plans];
+    saveJSON(STORAGE_KEYS.plans, plans);
+    set({ plans });
+  },
+  restorePlan: (plan, index) => {
+    const plans = get().plans.filter((item) => item.id !== plan.id);
+    plans.splice(Math.min(Math.max(index, 0), plans.length), 0, plan);
     saveJSON(STORAGE_KEYS.plans, plans);
     set({ plans });
   },

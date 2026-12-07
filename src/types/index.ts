@@ -42,10 +42,34 @@ export type CardioFieldKey =
   | 'mode';
 
 /** 每组训练后的主观余力 */
-export type SetEffort = 'easy' | 'good' | 'hard';
+export type SetEffort = 'easy' | 'good' | 'hard' | 'incomplete';
 
-/** 每组可标记的问题 */
-export type SetIssueTag = 'form' | 'target' | 'pain' | 'light' | 'fatigue';
+/** 每组可标记的问题；按主观余力区分，避免不同强度的问题混用 */
+export type SetIssueTag =
+  | 'easy_light'
+  | 'easy_reps'
+  | 'easy_tempo'
+  | 'easy_rom'
+  | 'easy_target'
+  | 'easy_pump'
+  | 'form'
+  | 'target'
+  | 'pain'
+  | 'light'
+  | 'fatigue'
+  | 'good_tempo'
+  | 'hard_form'
+  | 'hard_breath'
+  | 'hard_pain'
+  | 'hard_comp'
+  | 'hard_load'
+  | 'hard_speed'
+  | 'incomplete_fatigue'
+  | 'incomplete_load'
+  | 'incomplete_reps'
+  | 'incomplete_control'
+  | 'incomplete_pain'
+  | 'incomplete_state';
 
 /** 训练中的一组 */
 export interface WorkoutSet {

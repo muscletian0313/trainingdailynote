@@ -1,6 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Input, ScrollView, Textarea } from '@tarojs/components';
-import Taro, { pageScrollTo, useReady, useRouter, useDidShow } from '@tarojs/taro';
+import {
+  View,
+  Text,
+  Input,
+  PageContainer
+} from '@tarojs/components';
+import Taro, {
+  pageScrollTo,
+  useDidShow,
+  usePageScroll,
+  useReady,
+  useRouter
+} from '@tarojs/taro';
 import dayjs from 'dayjs';
 import {
   navigateTo,
@@ -16,10 +27,9 @@ import classnames from 'classnames';
 import {
   REST_OPTIONS,
   cardioFieldsOf,
-  equipmentNamePlaceholder,
+  hasSetIssue,
   paceTextOf,
   restSoundSrc,
-  supportsEquipmentName,
   treadmillDistanceKm
 } from '@/constants';
 import { useSessionStore } from '@/store/useSessionStore';
@@ -28,6 +38,8 @@ import { useProfileStore } from '@/store/useProfileStore';
 import { exerciseMuscleTag, getExerciseById } from '@/store/useExerciseStore';
 import type { ExerciseVariants, SessionExercise, WorkoutSet } from '@/types';
 import SetRow from '@/components/SetRow';
+import SessionActionDrawer from '@/components/SessionActionDrawer';
+import ExerciseActionConfig from '@/components/ExerciseActionConfig';
 import ExercisePicker, { type PickedExercise } from '@/components/ExercisePicker';
 import ScrollLock from '@/components/ScrollLock';
 import ActionSheet from '@/components/ActionSheet';
@@ -54,10 +66,17 @@ import {
   planFromSession,
   variantFingerprint
 } from '@/utils/workout';
-import { barbellBarWeight, hasAddedLoad, isDumbbellExercise, lockedVariantsOf, reconcileVariants, variantBadges, variantGroupsOf, variantOptionsOf } from '@/data/exerciseVariants';
+import {
+  barbellBarWeight,
+  hasAddedLoad,
+  isDumbbellExercise,
+  reconcileVariants,
+  variantBadges
+} from '@/data/exerciseVariants';
 import { formatClock, formatTimer, withAlpha } from '@/utils/format';
 import { uid } from '@/utils/id';
 import { usePageTheme } from '@/hooks/usePageTheme';
+import { loadJSON, removeKey, saveJSON, STORAGE_KEYS } from '@/utils/storage';
 import styles from './index.module.scss';
 
 interface RestState {
@@ -82,11 +101,12 @@ function summarizeExerciseSets(exercise: SessionExercise): ExerciseSetSummary | 
   const half = Math.ceil(done.length / 2);
   const hard = done.filter((set) => set.effort === 'hard').length;
   const easy = done.filter((set) => set.effort === 'easy').length;
-  const pain = done.some((set) => set.issues?.includes('pain'));
-  const unstable = done.some((set) => set.issues?.includes('form'));
-  const targetWeak = done.some((set) => set.issues?.includes('target'));
-  const light = done.filter((set) => set.issues?.includes('light')).length;
-  const fatigue = done.filter((set) => set.issues?.includes('fatigue')).length;
+  const incomplete = done.filter((set) => set.effort === 'incomplete').length;
+  const pain = done.some((set) => hasSetIssue(set.issues, 'pain'));
+  const unstable = done.some((set) => hasSetIssue(set.issues, 'stability'));
+  const targetWeak = done.some((set) => hasSetIssue(set.issues, 'target'));
+  const light = done.filter((set) => hasSetIssue(set.issues, 'light')).length;
+  const fatigue = done.filter((set) => hasSetIssue(set.issues, 'fatigue')).length;
   const recorded = done.filter(
     (set) => set.effort || set.issues?.length || set.note?.trim()
   ).length;
@@ -97,6 +117,9 @@ function summarizeExerciseSets(exercise: SessionExercise): ExerciseSetSummary | 
   if (pain) return { label: '有不适', detail, color: '#f87171' };
   if (unstable) return { label: '稳定性需关注', detail, color: '#fbbf24' };
   if (targetWeak) return { label: '目标感偏弱', detail, color: '#fbbf24' };
+  if (incomplete > 0) {
+    return { label: '有未完成组', detail, color: '#94a3b8' };
+  }
   if (hard >= half || fatigue >= half) {
     return { label: '强度偏高', detail, color: '#fb923c' };
   }
@@ -134,6 +157,7 @@ const SessionPage: React.FC = () => {
   const patchExerciseInActive = useSessionStore((state) => state.patchExerciseInActive);
   const setRestTimer = useSessionStore((state) => state.setRestTimer);
   const clearRestTimer = useSessionStore((state) => state.clearRestTimer);
+  const storedRestTimer = useSessionStore((state) => state.restTimer);
   const groupSupersetInActive = useSessionStore((state) => state.groupSupersetInActive);
   const ungroupSupersetInActive = useSessionStore((state) => state.ungroupSupersetInActive);
   const addSetToActive = useSessionStore((state) => state.addSetToActive);
@@ -177,15 +201,24 @@ const SessionPage: React.FC = () => {
     dateLabel: string;
   } | null>(null);
   const [rest, setRest] = useState<RestState | null>(null);
-  /** 间歇计时器是否已最小化（收起为底部小条） */
-  const [restMinimized, setRestMinimized] = useState(false);
+  const activeRest = rest ?? storedRestTimer;
+
+  useEffect(() => {
+    setRest(storedRestTimer);
+  }, [storedRestTimer]);
+  const [actionDrawerMinimized, setActionDrawerMinimized] = useState(true);
+  /** 自定义左滑已经完成退场，PageContainer 不再重复播放横向动画 */
+  const [feedbackContainerInstantClose, setFeedbackContainerInstantClose] =
+    useState(false);
+  const [feedbackContainerMounted, setFeedbackContainerMounted] = useState(false);
+  const feedbackUnmountTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [now, setNow] = useState(Date.now());
   /** 手动点开某个折叠动作时临时聚焦；为空则跟随自动推进 */
   const [focusKey, setFocusKey] = useState<string | null>(null);
   /** 最后一组 ACTION CHECK 待确认的组：保证动作重建后仍然展开 */
-  const [pendingFeedbackSetId, setPendingFeedbackSetId] = useState<string | null>(
-    null
-  );
+  const [pendingFeedbackSetId, setPendingFeedbackSetId] = useState<string | null>(null);
+  /** 上一组反馈未处理时，用户继续点新组完成所触发的提示 */
+  const [pendingFeedbackPrompt, setPendingFeedbackPrompt] = useState(false);
   /** 长时间没操作时弹出的提醒 */
   const [idleAlert, setIdleAlert] = useState(false);
   /** 改完某组后出现的「应用到后续组」卡片 */
@@ -211,11 +244,77 @@ const SessionPage: React.FC = () => {
   /** 暂停中不计入「没操作」，用 ref 供定时器读取最新值 */
   const pausedRef = useRef(false);
   pausedRef.current = isSessionPaused(active);
-  useEffect(() => {
-    if (!profile.feelNotePromptEnabled) setPendingFeedbackSetId(null);
-  }, [profile.feelNotePromptEnabled]);
+  /** 点 √ 打开组反馈前的页面位置：结束或左滑后原样恢复 */
+  const feedbackScrollTopRef = useRef(0);
+  /** 打开反馈时的冻结位置，后续页面滚动或布局变化不得覆盖 */
+  const feedbackReturnScrollTopRef = useRef(0);
   /** 结束训练跳转中：finishActive 会把 active 清空，期间不要闪「没有进行中训练」空态 */
   const finishingRef = useRef(false);
+
+  const openFeedbackPage = (exerciseKey: string, setId: string) => {
+    if (feedbackUnmountTimerRef.current) {
+      clearTimeout(feedbackUnmountTimerRef.current);
+      feedbackUnmountTimerRef.current = null;
+    }
+    // 反馈层挂载前读取当前页位置，确保拿到的是用户点击时的真实 scrollTop。
+    Taro.createSelectorQuery()
+      .selectViewport()
+      .scrollOffset()
+      .exec((result) => {
+        const offset = result?.[0] as { scrollTop?: number } | undefined;
+        feedbackReturnScrollTopRef.current =
+          typeof offset?.scrollTop === 'number'
+            ? offset.scrollTop
+            : feedbackScrollTopRef.current;
+        setFeedbackContainerMounted(true);
+        setFocusKey(exerciseKey);
+        setPendingFeedbackSetId(setId);
+        setFeedbackContainerInstantClose(false);
+        setActionDrawerMinimized(false);
+      });
+  };
+
+  const scheduleFeedbackContainerUnmount = (afterClose?: () => void) => {
+    if (feedbackUnmountTimerRef.current) {
+      clearTimeout(feedbackUnmountTimerRef.current);
+    }
+    feedbackUnmountTimerRef.current = setTimeout(() => {
+      feedbackUnmountTimerRef.current = null;
+      afterClose?.();
+      setFeedbackContainerMounted(false);
+      // PageContainer 完成卸载后页面滚动容器才稳定，再原值恢复，避免读到旧容器。
+      setTimeout(restoreFeedbackScroll, 80);
+    }, 240);
+  };
+
+  useEffect(
+    () => () => {
+      if (feedbackUnmountTimerRef.current) {
+        clearTimeout(feedbackUnmountTimerRef.current);
+      }
+    },
+    []
+  );
+
+  const restoreFeedbackScroll = () => {
+    setTimeout(() => {
+      pageScrollTo({ scrollTop: feedbackReturnScrollTopRef.current, duration: 0 });
+    }, 0);
+  };
+
+  /** 最小化、右滑、确认进入下一组统一从这里返回训练页 */
+  const returnToTrainingPosition = (
+    instantAnimation: boolean,
+    afterClose?: () => void
+  ) => {
+    setFeedbackContainerInstantClose(instantAnimation);
+    setActionDrawerMinimized(true);
+    scheduleFeedbackContainerUnmount(afterClose);
+  };
+
+  usePageScroll(({ scrollTop }) => {
+    feedbackScrollTopRef.current = scrollTop;
+  });
 
   // 动作被删除或替换后，旧动作的撤回快照随即失效
   useEffect(() => {
@@ -284,13 +383,26 @@ const SessionPage: React.FC = () => {
   // endAt 是绝对时间戳，离开期间照常流逝，回来直接按 endAt - now 显示剩余
   useDidShow(() => {
     const timer = useSessionStore.getState().restTimer;
-    if (!timer) return;
+    const pendingSetId = loadJSON<string | null>(
+      STORAGE_KEYS.pendingFeedbackSet,
+      null
+    );
+    if (!timer) {
+      setRest(null);
+      setPendingFeedbackSetId(null);
+      removeKey(STORAGE_KEYS.pendingFeedbackSet);
+      return;
+    }
     if (timer.endAt > Date.now()) {
       setRest(timer);
-      setRestMinimized(false);
+      if (pendingSetId) {
+        setPendingFeedbackSetId(pendingSetId);
+        setActionDrawerMinimized(true);
+      }
     } else {
       // 离开期间已经到期：清掉残留，不重放结束提示音
       useSessionStore.getState().clearRestTimer();
+      removeKey(STORAGE_KEYS.pendingFeedbackSet);
     }
   });
 
@@ -302,15 +414,23 @@ const SessionPage: React.FC = () => {
   useEffect(() => {
     if (rest && now >= rest.endAt) {
       setRest(null);
-      setRestMinimized(false);
+      setActionDrawerMinimized(false);
+      setPendingFeedbackSetId(null);
+      removeKey(STORAGE_KEYS.pendingFeedbackSet);
       clearRestTimer();
-      showToast({ title: '休息结束，继续加油！', icon: 'none' });
+      showToast({ title: '间歇结束 · 进入下一组', icon: 'none', duration: 2000 });
+      if (focusKey) {
+        setTimeout(
+          () => pageScrollTo({ selector: `#ex-${focusKey}`, duration: 250 }),
+          80
+        );
+      }
       // 按「我的 → 训练偏好」里的设置提醒（提示音 + 震动可分别配置）
       const sound = restSoundSrc(profile.restSoundId);
       if (sound) playSound(sound, profile.restVolume);
       if (profile.restVibrate) vibrate();
     }
-  }, [now, rest, profile.restSoundId, profile.restVibrate, profile.restVolume, clearRestTimer]);
+  }, [now, rest, focusKey, profile.restSoundId, profile.restVibrate, profile.restVolume, clearRestTimer]);
 
   const doneSets = active ? sessionDoneSets(active) : 0;
   const totalSets = active ? sessionTotalSets(active) : 0;
@@ -373,6 +493,27 @@ const SessionPage: React.FC = () => {
     () => supersetLetters(active?.exercises ?? []),
     [active?.exercises]
   );
+
+  /** 当前页面级反馈抽屉对应的动作与组 */
+  const feedbackTarget = useMemo(() => {
+    if (!active || !pendingFeedbackSetId) return null;
+    for (const exercise of active.exercises) {
+      const setIndex = exercise.sets.findIndex((item) => item.id === pendingFeedbackSetId);
+      if (setIndex < 0) continue;
+      return {
+        exercise,
+        set: exercise.sets[setIndex],
+        isLastSet: setIndex === exercise.sets.length - 1
+      };
+    }
+    return null;
+  }, [active, pendingFeedbackSetId]);
+
+  useEffect(() => {
+    if (!pendingFeedbackSetId && pendingFeedbackPrompt) {
+      setPendingFeedbackPrompt(false);
+    }
+  }, [pendingFeedbackPrompt, pendingFeedbackSetId]);
 
   /** 打开历史日训页：名字 + 标签 + 器械名必须完全一致才进同一份历史 */
   const openHistory = (exercise: SessionExercise) => {
@@ -547,10 +688,6 @@ const SessionPage: React.FC = () => {
     ? getExerciseById(variantEditExercise.exerciseId)
     : undefined;
   const variantEditName = variantEditInfo ? variantEditInfo.name : '';
-  const variantEditGroups = variantEditExercise
-    ? variantGroupsOf(variantEditName, variantDraft)
-    : [];
-
   const openVariantEditor = (exercise: SessionExercise) => {
     const name = getExerciseById(exercise.exerciseId)?.name ?? '';
     setVariantEditKey(exercise.key);
@@ -572,8 +709,8 @@ const SessionPage: React.FC = () => {
   const startRest = (seconds: number) => {
     if (!profile.restEnabled || !seconds) return;
     const endAt = Date.now() + seconds * 1000;
+    setActionDrawerMinimized(false);
     setRest({ endAt, total: seconds });
-    setRestMinimized(false);
     setRestTimer({ endAt, total: seconds });
   };
 
@@ -581,51 +718,53 @@ const SessionPage: React.FC = () => {
   const confirmSetFeedback = (
     exerciseKey: string,
     setId: string,
-    restSeconds: number,
     isLastSet: boolean
   ) => {
-    setPendingFeedbackSetId((current) => (current === setId ? null : current));
-    setFocusKey(null);
     if (isLastSet) {
-      const list = active?.exercises ?? [];
-      const index = list.findIndex((item) => item.key === exerciseKey);
-      const next = index >= 0 ? list[index + 1] : undefined;
-      if (next) {
-        setFocusKey(next.key);
-        setTimeout(
-          () => pageScrollTo({ selector: `#ex-${next.key}`, duration: 250 }),
-          60
-        );
-      }
+      returnToTrainingPosition(false, () => {
+        setPendingFeedbackSetId((current) => (current === setId ? null : current));
+        setRest(null);
+        removeKey(STORAGE_KEYS.pendingFeedbackSet);
+        clearRestTimer();
+      });
       return;
     }
-    startRest(restSeconds);
+    setFocusKey(exerciseKey);
+    if (rest) {
+      showToast({ title: '反馈已保存 · 进入下一组', icon: 'none', duration: 1600 });
+    }
+    returnToTrainingPosition(false, () => {
+      setPendingFeedbackSetId((current) => (current === setId ? null : current));
+      setRest(null);
+      removeKey(STORAGE_KEYS.pendingFeedbackSet);
+      clearRestTimer();
+    });
   };
 
   /** 结束间歇计时（手动完成 / 跳过时不再提醒） */
   const finishRest = () => {
     setRest(null);
-    setRestMinimized(false);
+    setActionDrawerMinimized(false);
     clearRestTimer();
   };
 
   /** 调节间歇时长：±30 秒；减到 0 以内直接结束 */
   const adjustRest = (delta: number) => {
-    if (!rest) return;
-    const endAt = rest.endAt + delta * 1000;
+    if (!activeRest) return;
+    const endAt = activeRest.endAt + delta * 1000;
     if (endAt <= Date.now()) {
       finishRest();
       return;
     }
-    const total = Math.max(5, rest.total + delta);
+    const total = Math.max(5, activeRest.total + delta);
     setRest({ endAt, total });
     setRestTimer({ endAt, total });
   };
 
-  /** 间歇剩余秒数与圆环进度 */
-  const restRemaining = rest ? Math.max(0, Math.ceil((rest.endAt - now) / 1000)) : 0;
-  const restAngle =
-    rest && rest.total > 0 ? Math.min(1, restRemaining / rest.total) * 360 : 0;
+  /** 间歇剩余秒数 */
+  const restRemaining = activeRest
+    ? Math.max(0, Math.ceil((activeRest.endAt - now) / 1000))
+    : 0;
 
   const handleToggleSet = (
     exerciseKey: string,
@@ -635,17 +774,27 @@ const SessionPage: React.FC = () => {
   ) => {
     const list = active?.exercises ?? [];
     const exercise = list.find((item) => item.key === exerciseKey);
-    const deferRestForFeedback = profile.feelNotePromptEnabled;
-    if (!wasDone && profile.feelNotePromptEnabled) {
+    if (
+      !wasDone &&
+      pendingFeedbackSetId &&
+      pendingFeedbackSetId !== setId &&
+      feedbackTarget
+    ) {
+      setPendingFeedbackPrompt(true);
+      return;
+    }
+    const shouldOpenFeedback = !wasDone && profile.feelNotePromptEnabled;
+    if (shouldOpenFeedback) {
+      saveJSON(STORAGE_KEYS.pendingFeedbackSet, setId);
       setPendingFeedbackSetId(setId);
+      setActionDrawerMinimized(true);
     } else if (wasDone) {
       setPendingFeedbackSetId((current) => (current === setId ? null : current));
+      removeKey(STORAGE_KEYS.pendingFeedbackSet);
     }
     // 先固定当前动作，再写入完成状态。Zustand 更新会立即触发外部渲染，
     // 如果顺序反过来，动作可能先自动收起，当前组的反馈状态随之丢失。
-    setFocusKey(
-      !wasDone && profile.feelNotePromptEnabled ? exerciseKey : null
-    );
+    setFocusKey(shouldOpenFeedback ? exerciseKey : null);
     toggleSetDone(exerciseKey, setId);
     if (wasDone) {
       return;
@@ -666,19 +815,22 @@ const SessionPage: React.FC = () => {
         if (pending.length) {
           // 本轮还没做完：直接推进到下一个动作，不计时
           setFocusKey(pending[0].key);
+          if (shouldOpenFeedback) openFeedbackPage(exerciseKey, setId);
           return;
         }
         const moreWork = members.some((item) => item.sets.some((set) => !set.done));
-        if (moreWork && !deferRestForFeedback) {
+        if (moreWork) {
           startRest(members[members.length - 1].restSeconds);
         }
+        if (shouldOpenFeedback) openFeedbackPage(exerciseKey, setId);
         return;
       }
     }
     // 组间歇只作用于「单个动作内部」：该动作还有没做完的组才计时；
     // 最后一组做完就结束，换下一个动作的间隙不计时
     const hasRemaining = !!exercise?.sets.some((set) => set.id !== setId && !set.done);
-    if (hasRemaining && !deferRestForFeedback) startRest(restSeconds);
+    if (hasRemaining) startRest(restSeconds);
+    if (shouldOpenFeedback) openFeedbackPage(exerciseKey, setId);
   };
 
   /** 点某一组的 ✕：还有别的组就删这一组，只剩这一组时等同于把该动作移出本次训练 */
@@ -1097,7 +1249,7 @@ const SessionPage: React.FC = () => {
           supersetOpen ||
           !!moreKey ||
           moveMode ||
-          (!!rest && !restMinimized)
+          !!pendingFeedbackSetId && !actionDrawerMinimized
         }
       />
       <View className={styles.summary}>
@@ -1603,32 +1755,29 @@ const SessionPage: React.FC = () => {
                   </View>
 
                   {exercise.sets.map((set, setIndex) => (
-                    <View key={`${set.id}-${rowRevision}`} className={styles.setRowWrap}>
+                    <View
+                      id={`set-${set.id}`}
+                      key={`${set.id}-${rowRevision}`}
+                      className={styles.setRowWrap}
+                    >
                       <SetRow
                         label={labels[setIndex]}
                         set={set}
                         assist={assist}
                         addedMode={addedMode}
                         timed={isTimedExercise(exercise.exerciseId)}
-                        forceOpen={pendingFeedbackSetId === set.id}
                         onPatch={(patch) => handleSetPatch(exercise, set, patch)}
                         onEditEnd={handleEditEnd}
                         onToggle={() =>
                           handleToggleSet(exercise.key, set.id, set.done, exercise.restSeconds)
                         }
-                        onConfirm={() =>
-                          confirmSetFeedback(
-                            exercise.key,
-                            set.id,
-                            exercise.restSeconds,
-                            setIndex === exercise.sets.length - 1
-                          )
-                        }
-                        confirmText={
-                          profile.restEnabled && setIndex < exercise.sets.length - 1
-                            ? '确认，进入组间歇'
-                            : '确认完成'
-                        }
+                        onOpenFeedback={() => {
+                          setFocusKey(exercise.key);
+                          saveJSON(STORAGE_KEYS.pendingFeedbackSet, set.id);
+                          setPendingFeedbackSetId(set.id);
+                          setActionDrawerMinimized(true);
+                          openFeedbackPage(exercise.key, set.id);
+                        }}
                         onRemove={() =>
                           handleSetRemove(exercise.key, set.id, info ? info.name : '该动作')
                         }
@@ -1711,65 +1860,172 @@ const SessionPage: React.FC = () => {
         </View>
       )}
 
-      {rest ? (
-        restMinimized ? (
-          <View className={styles.restBar}>
-            <View className={styles.restInfo}>
-              <Text className={styles.restLabel}>组间歇</Text>
-              <Text className={styles.restTime}>{formatTimer(restRemaining)}</Text>
-            </View>
-            <View className={styles.restSkip} onClick={() => setRestMinimized(false)}>
-              <Text className={styles.restSkipText}>展开</Text>
-            </View>
-            <View className={styles.restSkip} onClick={finishRest}>
-              <Text className={styles.restSkipText}>完成</Text>
-            </View>
-          </View>
-        ) : (
-          <View className={styles.restMask}>
-            <View className={styles.restCard}>
-              <View className={styles.restTopRow}>
-                <View className={styles.restMinBtn} onClick={() => setRestMinimized(true)}>
-                  <Text className={styles.restMinBtnText}>最小化</Text>
-                </View>
-              </View>
-
-              <Text className={styles.restTitle}>组间歇</Text>
-
-              <View
-                className={styles.ring}
-                style={{
-                  background: `conic-gradient(#ff6b2c 0deg, #ff6b2c ${restAngle}deg, rgba(255,255,255,0.08) ${restAngle}deg 360deg)`
+      {feedbackTarget
+        ? (() => {
+            const drawer = (
+              <SessionActionDrawer
+                pageContainer={process.env.TARO_ENV === 'weapp'}
+                exerciseName={
+                  getExerciseById(feedbackTarget.exercise.exerciseId)?.name ?? '动作'
+                }
+                set={feedbackTarget.set}
+                isLastSet={feedbackTarget.isLastSet}
+                restActive={Boolean(activeRest)}
+                restEnabled={profile.restEnabled}
+                feedbackEnabled={profile.feelNotePromptEnabled}
+                restRemaining={restRemaining}
+                restTotal={activeRest?.total ?? 0}
+                restEndAt={activeRest?.endAt ?? 0}
+                onPatchSet={(patch) =>
+                  updateSetInActive(
+                    feedbackTarget.exercise.key,
+                    feedbackTarget.set.id,
+                    patch
+                  )
+                }
+                onConfirmFeedback={() =>
+                  confirmSetFeedback(
+                    feedbackTarget.exercise.key,
+                    feedbackTarget.set.id,
+                    feedbackTarget.isLastSet
+                  )
+                }
+                onAdjustRest={adjustRest}
+                onToggleRestEnabled={() => {
+                  const next = !profile.restEnabled;
+                  updateProfile({ restEnabled: next });
+                  if (!next) finishRest();
+                }}
+                onToggleFeedbackEnabled={() =>
+                  updateProfile({
+                    feelNotePromptEnabled: !profile.feelNotePromptEnabled
+                  })
+                }
+                onMinimize={() => {
+                  returnToTrainingPosition(false);
+                }}
+                onSwipeMinimize={() => {
+                  returnToTrainingPosition(true);
+                }}
+              />
+            );
+            if (process.env.TARO_ENV !== 'weapp') {
+              return actionDrawerMinimized ? null : drawer;
+            }
+            if (!feedbackContainerMounted) return null;
+            return (
+              <PageContainer
+                show={!actionDrawerMinimized}
+                duration={feedbackContainerInstantClose ? 0 : 220}
+                position="right"
+                overlay={false}
+                zIndex={170}
+                customStyle="width:100vw;height:100vh;background:transparent;"
+                onBeforeLeave={() => {
+                  setActionDrawerMinimized(true);
+                  if (!feedbackUnmountTimerRef.current) {
+                    scheduleFeedbackContainerUnmount();
+                  }
+                  restoreFeedbackScroll();
                 }}
               >
-                <View className={styles.ringInner}>
-                  <Text className={styles.ringTime}>{formatTimer(restRemaining)}</Text>
-                </View>
+                {drawer}
+              </PageContainer>
+            );
+          })()
+        : null}
+
+      {activeRest && (!feedbackTarget || actionDrawerMinimized) ? (
+        <View className={styles.restBar}>
+          <View className={styles.restInfo}>
+            <Text className={styles.restLabel}>组间歇</Text>
+            <Text className={styles.restTime}>{formatTimer(restRemaining)}</Text>
+          </View>
+          {pendingFeedbackSetId ? (
+            <View
+              className={styles.restSkip}
+              onClick={() => {
+                if (feedbackTarget) {
+                  openFeedbackPage(
+                    feedbackTarget.exercise.key,
+                    feedbackTarget.set.id
+                  );
+                }
+              }}
+            >
+              <Text className={styles.restSkipText}>展开</Text>
+            </View>
+          ) : null}
+          <View
+            className={styles.restSkip}
+            onClick={() => {
+              setPendingFeedbackSetId(null);
+              removeKey(STORAGE_KEYS.pendingFeedbackSet);
+              finishRest();
+            }}
+          >
+            <Text className={styles.restSkipText}>跳过</Text>
+          </View>
+        </View>
+      ) : null}
+
+      {pendingFeedbackPrompt && feedbackTarget ? (
+        <View className={styles.feedbackGuardMask} catchMove>
+          <View className={styles.feedbackGuardCard} catchMove>
+            <View className={styles.feedbackGuardTop}>
+              <View className={styles.feedbackGuardLive}>
+                <View className={styles.feedbackGuardDot} />
+                <Text>ACTION CHECK</Text>
               </View>
+              <Text className={styles.feedbackGuardBadge}>未完成</Text>
+            </View>
 
-              <Text className={styles.ringTotal}>共 {rest.total} 秒</Text>
-
-              <View className={styles.restActions}>
-                <View className={styles.restAdjust} onClick={() => adjustRest(-30)}>
-                  <Text className={styles.restAdjustText}>-30s</Text>
-                </View>
-                <View className={styles.restAdjust} onClick={() => adjustRest(30)}>
-                  <Text className={styles.restAdjustText}>+30s</Text>
-                </View>
-                <View className={styles.restDone} onClick={finishRest}>
-                  <Text className={styles.restDoneText}>完成</Text>
-                </View>
+            <View className={styles.feedbackGuardHead}>
+              <View className={styles.feedbackGuardIcon}>
+                <Text>!</Text>
               </View>
-
-              <View className={styles.restTips}>
-                <Text className={styles.restTip}>1. 关闭计时器请到「我的 → 训练偏好」中设置</Text>
-                <Text className={styles.restTip}>
-                  2. 组间歇提醒声音请到「我的 → 训练偏好」中设置
+              <View className={styles.feedbackGuardCopy}>
+                <Text className={styles.feedbackGuardTitle}>上一组还没处理</Text>
+                <Text className={styles.feedbackGuardDesc}>
+                  先完成上一组反馈，再继续下一组训练。
                 </Text>
               </View>
             </View>
+
+            <View className={styles.feedbackGuardTimer}>
+              <Text className={styles.feedbackGuardTimerLabel}>组间歇仍在计时</Text>
+              <Text className={styles.feedbackGuardTimerValue}>
+                {formatTimer(restRemaining)}
+              </Text>
+            </View>
+
+            <View className={styles.feedbackGuardActions}>
+              <View
+                className={styles.feedbackGuardExpand}
+                onClick={() => {
+                  setPendingFeedbackPrompt(false);
+                  openFeedbackPage(
+                    feedbackTarget.exercise.key,
+                    feedbackTarget.set.id
+                  );
+                }}
+              >
+                <Text className={styles.feedbackGuardExpandText}>展开</Text>
+              </View>
+              <View
+                className={styles.feedbackGuardSkip}
+                onClick={() => {
+                  setPendingFeedbackPrompt(false);
+                  setPendingFeedbackSetId(null);
+                  removeKey(STORAGE_KEYS.pendingFeedbackSet);
+                  finishRest();
+                }}
+              >
+                <Text className={styles.feedbackGuardSkipText}>跳过</Text>
+              </View>
+            </View>
           </View>
-        )
+        </View>
       ) : null}
 
       {/* 排序模式下「添加动作 / 结束训练」用不上，整条底栏换成拖动提示 + 完成 */}
@@ -1859,108 +2115,22 @@ const SessionPage: React.FC = () => {
         }}
       />
 
-      {/* 标签编辑器：点动作名或标签打开，改变式 / 器械名称 */}
-      {variantEditExercise ? (
-        <View className={styles.variantMask} onClick={() => setVariantEditKey(null)}>
-          <View className={styles.variantSheet} onClick={(event) => event.stopPropagation()}>
-            <ScrollView scrollY className={styles.variantScroll}>
-            <View className={styles.variantHead}>
-              <View className={styles.variantHeadMain}>
-                <Text className={styles.variantTitle}>{variantEditName}</Text>
-                {supportsEquipmentName(variantEditName) ? (
-                  <Input
-                    className={styles.variantHeadInput}
-                    value={equipmentDraft}
-                    maxlength={12}
-                    placeholder={equipmentNamePlaceholder(variantEditName)}
-                    placeholderStyle="color:#4a4a55"
-                    adjustPosition={false}
-                    onInput={(event) => setEquipmentDraft(event.detail.value)}
-                  />
-                ) : null}
-              </View>
-              <View className={styles.variantClose} onClick={() => setVariantEditKey(null)}>
-                <Text className={styles.variantCloseText}>✕</Text>
-              </View>
-            </View>
-
-            <View className={styles.variantBody}>
-              {variantEditGroups.map((group) => (
-                <View key={group.key} className={styles.variantRow}>
-                  <Text className={styles.variantLabel}>{group.label}</Text>
-                  <View className={styles.variantOptions}>
-                    {variantOptionsOf(variantEditName, group.key, variantDraft).map((option) => {
-                      const active = variantDraft[group.key] === option.key;
-                      return (
-                        <View
-                          key={option.key}
-                          className={classnames(
-                            styles.variantChip,
-                            active && styles.variantChipActive
-                          )}
-                          onClick={() =>
-                            setVariantDraft((prev) =>
-                              reconcileVariants(variantEditName, {
-                                ...prev,
-                                [group.key]: option.key
-                              })
-                            )
-                          }
-                        >
-                          <Text
-                            className={classnames(
-                              styles.variantChipText,
-                              active && styles.variantChipTextActive
-                            )}
-                          >
-                            {option.label}
-                          </Text>
-                        </View>
-                      );
-                    })}
-                  </View>
-                </View>
-              ))}
-
-              {/* 写死的变式：灰着显示，只是让用户看 */}
-              {lockedVariantsOf(variantEditName, variantDraft).map((locked) => (
-                <View key={locked.groupKey} className={styles.variantRow}>
-                  <Text className={styles.variantLabel}>{locked.groupLabel}</Text>
-                  <View className={styles.variantOptions}>
-                    <View className={classnames(styles.variantChip, styles.variantChipLocked)}>
-                      <Text
-                        className={classnames(styles.variantChipText, styles.variantChipTextLocked)}
-                      >
-                        {locked.optionLabel}
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-              ))}
-              {/* 备注：所有动作都能写，只影响这一次训练 */}
-              <View className={styles.variantRow}>
-                <Text className={styles.variantLabel}>备注（选填）</Text>
-                <Textarea
-                  className={styles.noteInput}
-                  value={noteDraft}
-                  maxlength={60}
-                  autoHeight
-                  adjustPosition={false}
-                  placeholder="记一句自己的感受，例如：握窄一点更稳"
-                  placeholderStyle="color:#4a4a55"
-                  onInput={(event) => setNoteDraft(event.detail.value)}
-                />
-              </View>
-            </View>
-
-            <View className={styles.variantActions}>
-              <View className={styles.variantConfirm} onClick={saveVariantEditor}>
-                <Text className={styles.variantConfirmText}>确定</Text>
-              </View>
-            </View>
-            </ScrollView>
-          </View>
-        </View>
+      {/* 标签编辑器：与添加动作共用 ACTION CONFIG */}
+      {variantEditExercise && variantEditInfo ? (
+        <ExerciseActionConfig
+          exerciseName={variantEditName}
+          muscle={exerciseMuscleTag(variantEditInfo, variantDraft).muscle}
+          equipment={variantEditInfo.equipment}
+          variants={variantDraft}
+          equipmentName={equipmentDraft}
+          note={noteDraft}
+          showNote
+          onVariantsChange={setVariantDraft}
+          onEquipmentNameChange={setEquipmentDraft}
+          onNoteChange={setNoteDraft}
+          onClose={() => setVariantEditKey(null)}
+          onConfirm={saveVariantEditor}
+        />
       ) : null}
 
       {/* 10 分钟没有任何操作：确认是否还在训练，避免忘了结束一直计时 */}

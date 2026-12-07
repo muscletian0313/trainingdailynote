@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Image } from '@tarojs/components';
 import Taro from '@tarojs/taro';
-import { navigateTo, redirectTo, showModal, showToast } from '@/utils/taro';
+import { navigateTo, redirectTo, showModal, showToast, vibrate } from '@/utils/taro';
 import dayjs from 'dayjs';
 import classnames from 'classnames';
-import type { MealKey, Plan } from '@/types';
-import { useSessionStore } from '@/store/useSessionStore';
+import type { MealKey, Plan, Session } from '@/types';
+import { useSessionStore, type RestTimer } from '@/store/useSessionStore';
 import { usePlanStore } from '@/store/usePlanStore';
 import { useProfileStore } from '@/store/useProfileStore';
 import { useDietStore } from '@/store/useDietStore';
@@ -49,6 +49,14 @@ const HOT_DIETS = [
   { id: 'diet-cut', name: '减脂饮食', kcal: 1600, note: '低碳 · 三餐' }
 ];
 
+interface DeletedPlanSnapshot {
+  plan: Plan;
+  index: number;
+  sessions: Session[];
+  active: Session | null;
+  restTimer: RestTimer | null;
+}
+
 const HomePage: React.FC = () => {
   const themeClass = usePageTheme();
   const sessions = useSessionStore((state) => state.sessions);
@@ -59,7 +67,9 @@ const HomePage: React.FC = () => {
   const resumeActive = useSessionStore((state) => state.resumeActive);
   const plans = usePlanStore((state) => state.plans);
   const removePlan = usePlanStore((state) => state.removePlan);
+  const restorePlan = usePlanStore((state) => state.restorePlan);
   const deleteSessionsByPlan = useSessionStore((state) => state.deleteSessionsByPlan);
+  const restoreSessionState = useSessionStore((state) => state.restoreSessionState);
   const profile = useProfileStore((state) => state.profile);
 
   /** 首页主区块：训练 / 饮食 两套内容，默认训练 */
@@ -124,44 +134,90 @@ const HomePage: React.FC = () => {
   /** 左滑删除：同时只允许一张卡打开 */
   const [swipePlanId, setSwipePlanId] = useState<string | null>(null);
   const [swipeOffset, setSwipeOffset] = useState(0);
+  const [swipeDragging, setSwipeDragging] = useState(false);
   const swipeTouch = useRef<{
     planId: string;
     startX: number;
     startY: number;
     base: number;
     moved: boolean;
+    triggered: boolean;
+    lastOffset: number;
+    axis: 'none' | 'x' | 'y';
+    rpxPerPx: number;
   } | null>(null);
+  /** 滑动手势结束后短暂屏蔽合成 click，避免滑动被误判成删除或打开计划 */
+  const suppressTapUntilRef = useRef(0);
   /** 删除按钮宽度（rpx），和 SCSS 里的 .swipeDelete 保持一致 */
-  const SWIPE_WIDTH = 300;
+  const SWIPE_WIDTH = 216;
+  const [deletePlanTarget, setDeletePlanTarget] = useState<Plan | null>(null);
+  const [deleteSheetClosing, setDeleteSheetClosing] = useState(false);
+  const [deletingPlanId, setDeletingPlanId] = useState<string | null>(null);
+  const [deletedSnapshot, setDeletedSnapshot] = useState<DeletedPlanSnapshot | null>(null);
+  const deleteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current);
+      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    },
+    []
+  );
 
   const closeSwipe = () => {
     setSwipePlanId(null);
     setSwipeOffset(0);
+    setSwipeDragging(false);
   };
 
   const onSwipeStart = (planId: string, event: any) => {
-    const touch = event.touches[0];
+    const touch = event.touches?.[0];
+    if (!touch) return;
+    const { windowWidth } = Taro.getSystemInfoSync();
+    if (swipePlanId && swipePlanId !== planId) {
+      setSwipePlanId(null);
+      setSwipeOffset(0);
+    }
     swipeTouch.current = {
       planId,
       startX: touch.clientX,
       startY: touch.clientY,
       base: swipePlanId === planId ? -SWIPE_WIDTH : 0,
-      moved: false
+      moved: false,
+      triggered: false,
+      lastOffset: swipePlanId === planId ? -SWIPE_WIDTH : 0,
+      axis: 'none',
+      rpxPerPx: 750 / (windowWidth || 375)
     };
   };
 
   const onSwipeMove = (event: any) => {
     const info = swipeTouch.current;
     if (!info) return;
-    const touch = event.touches[0];
+    const touch = event.touches?.[0];
+    if (!touch) return;
     const dx = touch.clientX - info.startX;
     const dy = touch.clientY - info.startY;
-    // 纵向滑动交给页面滚动，不抢手势
-    if (!info.moved && Math.abs(dx) < Math.abs(dy)) return;
+    if (info.axis === 'none') {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
+      info.axis = Math.abs(dx) > Math.abs(dy) * 1.15 ? 'x' : 'y';
+    }
+    // 一旦识别为纵向滚动，本次手势不再接管
+    if (info.axis === 'y') return;
     info.moved = true;
-    const { windowWidth } = Taro.getSystemInfoSync();
-    const rpxPerPx = 750 / (windowWidth || 375);
-    const next = Math.min(0, Math.max(-SWIPE_WIDTH, info.base + dx * rpxPerPx));
+    setSwipeDragging(true);
+    event.stopPropagation?.();
+    event.preventDefault?.();
+    const next = Math.min(
+      0,
+      Math.max(-SWIPE_WIDTH, info.base + dx * info.rpxPerPx)
+    );
+    info.lastOffset = next;
+    if (!info.triggered && next <= -SWIPE_WIDTH / 2) {
+      info.triggered = true;
+      vibrate();
+    }
     setSwipePlanId(info.planId);
     setSwipeOffset(next);
   };
@@ -169,9 +225,11 @@ const HomePage: React.FC = () => {
   const onSwipeEnd = () => {
     const info = swipeTouch.current;
     swipeTouch.current = null;
-    if (!info || !info.moved) return;
+    setSwipeDragging(false);
+    if (!info || !info.moved || info.axis !== 'x') return;
+    suppressTapUntilRef.current = Date.now() + 360;
     // 滑过一半就吸附展开，否则弹回
-    if (swipeOffset <= -SWIPE_WIDTH / 2) {
+    if (info.lastOffset <= -SWIPE_WIDTH / 2) {
       setSwipePlanId(info.planId);
       setSwipeOffset(-SWIPE_WIDTH);
     } else {
@@ -180,28 +238,73 @@ const HomePage: React.FC = () => {
   };
 
   const handleDeletePlan = (plan: Plan) => {
-    const inProgress = active?.planId === plan.id;
-    const recordCount = sessions.filter((session) => session.planId === plan.id).length;
-    // 删计划 = 彻底抹掉：这条计划的训练记录也一起删
-    const extra: string[] = [];
-    if (recordCount) extra.push(`该计划的 ${recordCount} 条训练记录`);
-    if (inProgress) extra.push('正在进行的训练');
-    showModal({
-      title: '删除计划',
-      content: extra.length
-        ? `确定删除「${plan.name}」吗？${extra.join('和')}也会一起删除，且不可恢复。`
-        : `确定删除「${plan.name}」吗？`,
-      confirmColor: '#f8736a',
-      success: (res) => {
-        if (!res.confirm) return;
+    if (Date.now() < suppressTapUntilRef.current) return;
+    closeSwipe();
+    setDeleteSheetClosing(false);
+    setDeletePlanTarget(plan);
+  };
+
+  const closeDeleteSheet = () => {
+    if (!deletePlanTarget || deleteSheetClosing) return;
+    setDeleteSheetClosing(true);
+    deleteTimerRef.current = setTimeout(() => {
+      deleteTimerRef.current = null;
+      setDeletePlanTarget(null);
+      setDeleteSheetClosing(false);
+    }, 160);
+  };
+
+  const confirmDeletePlan = () => {
+    const plan = deletePlanTarget;
+    if (!plan || deletingPlanId || deleteSheetClosing) return;
+    const snapshot: DeletedPlanSnapshot = {
+      plan,
+      index: plans.findIndex((item) => item.id === plan.id),
+      sessions,
+      active,
+      restTimer: useSessionStore.getState().restTimer
+    };
+    setDeleteSheetClosing(true);
+    deleteTimerRef.current = setTimeout(() => {
+      setDeletePlanTarget(null);
+      setDeleteSheetClosing(false);
+      setDeletingPlanId(plan.id);
+      deleteTimerRef.current = setTimeout(() => {
+        deleteTimerRef.current = null;
         removePlan(plan.id);
         deleteSessionsByPlan(plan.id);
-        if (inProgress) discardActive();
-        closeSwipe();
-        showToast({ title: '已删除', icon: 'none' });
-      }
-    });
+        if (snapshot.active?.planId === plan.id) discardActive();
+        setDeletingPlanId(null);
+        setDeletedSnapshot(snapshot);
+        if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+        undoTimerRef.current = setTimeout(() => {
+          undoTimerRef.current = null;
+          setDeletedSnapshot(null);
+        }, 5000);
+      }, 240);
+    }, 160);
   };
+
+  const undoDeletePlan = () => {
+    if (!deletedSnapshot) return;
+    restorePlan(deletedSnapshot.plan, deletedSnapshot.index);
+    restoreSessionState(
+      deletedSnapshot.sessions,
+      deletedSnapshot.active,
+      deletedSnapshot.restTimer
+    );
+    setDeletedSnapshot(null);
+    if (undoTimerRef.current) {
+      clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+  };
+  const deleteRecordCount = deletePlanTarget
+    ? sessions.filter((session) => session.planId === deletePlanTarget.id).length
+    : 0;
+  const deleteAffectsActive = Boolean(
+    deletePlanTarget && active?.planId === deletePlanTarget.id
+  );
 
   /** 有进行中的训练（空训练也算，可能是刚点开的自由训练） */
   const hasActive = !!active;
@@ -410,20 +513,47 @@ const HomePage: React.FC = () => {
     const cardioKm = last ? sessionCardioDistanceKm(last) : null;
     /** 计划主肌群决定卡片背景器械图，没有对应图就保持纯色卡 */
     const bgImage = muscleImageOf(muscles[0]);
+    const swipeOpen =
+      swipePlanId === plan.id && swipeOffset <= -SWIPE_WIDTH / 2;
 
     return (
       <View
         key={plan.id}
-        className={classnames(styles.swipeItem, isToday && styles.swipeItemToday)}
+        className={classnames(
+          styles.swipeItem,
+          isToday && styles.swipeItemToday,
+          swipeDragging && styles.swipeItemDragging,
+          swipeOpen && styles.swipeItemOpen,
+          deletingPlanId === plan.id && styles.swipeItemRemoving
+        )}
       >
-        <View className={styles.swipeDelete} onClick={() => handleDeletePlan(plan)}>
-          <Text className={styles.swipeDeleteText}>删除</Text>
+        <View
+          className={classnames(
+            styles.swipeDelete,
+            swipeOpen && styles.swipeDeleteOpen
+          )}
+          onClick={() => handleDeletePlan(plan)}
+        >
+          <View className={styles.swipeDeleteIcon}>
+            <View className={styles.swipeDeleteLid} />
+            <View className={styles.swipeDeleteBin}>
+              <View className={styles.swipeDeleteLine} />
+              <View className={styles.swipeDeleteLine} />
+            </View>
+          </View>
+          <Text className={styles.swipeDeleteText}>删除计划</Text>
+          <Text className={styles.swipeDeleteHint}>训练记录同删</Text>
         </View>
 
         <View
-          className={styles.swipeContent}
+          className={classnames(
+            styles.swipeContent,
+            swipeDragging && styles.swipeContentDragging
+          )}
           style={
-            swipePlanId === plan.id ? { transform: `translateX(${swipeOffset}rpx)` } : undefined
+            swipePlanId === plan.id
+              ? { transform: `translate3d(${Taro.pxTransform(swipeOffset)}, 0, 0)` }
+              : undefined
           }
           onTouchStart={(event) => onSwipeStart(plan.id, event)}
           onTouchMove={onSwipeMove}
@@ -437,6 +567,7 @@ const HomePage: React.FC = () => {
             bgImage && styles.planCardWithImage
           )}
           onClick={() => {
+            if (Date.now() < suppressTapUntilRef.current) return;
             // 已经左滑打开时，点一下先收起，不跳转
             if (swipePlanId === plan.id) {
               closeSwipe();
@@ -842,6 +973,74 @@ const HomePage: React.FC = () => {
           </View>
         </>
       )}
+
+      {deletePlanTarget ? (
+        <View
+          catchMove
+          className={classnames(
+            styles.deleteMask,
+            deleteSheetClosing && styles.deleteMaskClosing
+          )}
+          onClick={closeDeleteSheet}
+        >
+          <View
+            className={classnames(
+              styles.deleteSheet,
+              deleteSheetClosing && styles.deleteSheetClosing
+            )}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <View className={styles.deleteSheetHandle} />
+            <View className={styles.deleteSheetHead}>
+              <View className={styles.deleteSheetIcon}>
+                <View className={styles.deleteSheetIconMark} />
+              </View>
+              <View className={styles.deleteSheetTitleWrap}>
+                <Text className={styles.deleteSheetTitle}>
+                  删除「{displayPlanName(deletePlanTarget)}」？
+                </Text>
+                <Text className={styles.deleteSheetSub}>这个操作不可直接恢复</Text>
+              </View>
+            </View>
+
+            <View className={styles.deleteWarning}>
+              <Text className={styles.deleteWarningText}>
+                {deleteRecordCount || deleteAffectsActive
+                  ? [
+                      deleteRecordCount
+                        ? `将同时删除该计划的 ${deleteRecordCount} 条训练记录`
+                        : '',
+                      deleteAffectsActive ? '正在进行的训练也会一并结束' : ''
+                    ]
+                      .filter(Boolean)
+                      .join('，')
+                  : '这个计划还没有训练记录，删除后将从我的计划中移除。'}
+              </Text>
+            </View>
+
+            <View className={styles.deleteActions}>
+              <View className={styles.deleteCancel} onClick={closeDeleteSheet}>
+                <Text className={styles.deleteCancelText}>先留着</Text>
+              </View>
+              <View className={styles.deleteConfirm} onClick={confirmDeletePlan}>
+                <Text className={styles.deleteConfirmText}>删除计划</Text>
+              </View>
+            </View>
+          </View>
+        </View>
+      ) : null}
+
+      {deletedSnapshot ? (
+        <View className={styles.undoToast}>
+          <View className={styles.undoToastCopy}>
+            <View className={styles.undoToastDot} />
+            <Text className={styles.undoToastText}>计划已删除</Text>
+          </View>
+          <View className={styles.undoToastAction} onClick={undoDeletePlan}>
+            <Text className={styles.undoToastActionText}>撤销</Text>
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 };

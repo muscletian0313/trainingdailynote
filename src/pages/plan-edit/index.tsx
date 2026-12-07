@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Input, Picker, Image, ScrollView, Textarea, Switch } from '@tarojs/components';
+import { View, Text, Input, Picker, Image, Switch } from '@tarojs/components';
 import Taro, { useRouter, pageScrollTo, useUnload } from '@tarojs/taro';
 import dayjs from 'dayjs';
 import { navigateTo, showActionSheet, showModal, showToast, switchTab, vibrate } from '@/utils/taro';
@@ -12,7 +12,6 @@ import {
   DEFAULT_REPS,
   DEFAULT_WEIGHT,
   cardioFieldsOf,
-  equipmentNamePlaceholder,
   MUSCLE_GROUPS,
   MUSCLE_LABELS,
   paceTextOf,
@@ -52,16 +51,15 @@ import {
   barbellBarWeight,
   hasAddedLoad,
   isDumbbellExercise,
-  lockedVariantsOf,
   reconcileVariants,
   variantBadges,
-  variantGroupsOf,
-  variantOptionsOf
+  variantGroupsOf
 } from '@/data/exerciseVariants';
 import { clearPlanDraft, loadPlanDraft, savePlanDraft, type PlanDraft } from '@/utils/planDraft';
 import { shareExercisesOf } from '@/utils/planShare';
 import ScrollLock from '@/components/ScrollLock';
 import ExercisePicker, { type PickedExercise } from '@/components/ExercisePicker';
+import ExerciseActionConfig from '@/components/ExerciseActionConfig';
 import MuscleTag from '@/components/MuscleTag';
 import ActionSheet from '@/components/ActionSheet';
 import SupersetPicker from '@/components/SupersetPicker';
@@ -1285,10 +1283,6 @@ const PlanEditPage: React.FC = () => {
     : undefined;
   const variantEditInfo = variantEditItem ? getExerciseById(variantEditItem.exerciseId) : undefined;
   const variantEditName = variantEditInfo ? variantEditInfo.name : '';
-  const variantEditGroups = variantEditItem
-    ? variantGroupsOf(variantEditName, variantDraft)
-    : [];
-
   // 替换动作：参照当前动作的肌群与练法做推荐
   const replaceTarget = exercises.find((entry) => entry.key === replaceKey);
   const replaceInfo = replaceTarget ? getExerciseById(replaceTarget.exerciseId) : undefined;
@@ -1973,112 +1967,22 @@ const PlanEditPage: React.FC = () => {
         onConfirm={mergeSuperset}
       />
 
-      {/* 标签编辑器：点动作名下面的标签打开，改完点确定 */}
-      {variantEditItem ? (
-        <View className={styles.variantMask} onClick={() => setVariantEditKey(null)}>
-          <View className={styles.variantSheet} onClick={(event) => event.stopPropagation()}>
-            <ScrollView scrollY className={styles.variantScroll}>
-            <View className={styles.variantHead}>
-              <View className={styles.variantHeadMain}>
-                <Text className={styles.variantTitle}>{variantEditName}</Text>
-                {supportsEquipmentName(variantEditName) ? (
-                  <Input
-                    className={styles.variantHeadInput}
-                    value={equipmentDraft}
-                    maxlength={12}
-                    placeholder={equipmentNamePlaceholder(variantEditName)}
-                    placeholderStyle="color:#4a4a55"
-                    adjustPosition={false}
-                    onInput={(event) => setEquipmentDraft(event.detail.value)}
-                  />
-                ) : null}
-              </View>
-              <View className={styles.variantClose} onClick={() => setVariantEditKey(null)}>
-                <Text className={styles.variantCloseText}>✕</Text>
-              </View>
-            </View>
-
-            <View className={styles.variantBody}>
-              {variantEditGroups.map((group) => (
-              <View key={group.key} className={styles.variantRow}>
-                <Text className={styles.variantLabel}>{group.label}</Text>
-                <View className={styles.variantOptions}>
-                  {variantOptionsOf(variantEditName, group.key, variantDraft).map((option) => {
-                    const active = variantDraft[group.key] === option.key;
-                    return (
-                      <View
-                        key={option.key}
-                        className={classnames(
-                          styles.variantChip,
-                          active && styles.variantChipActive
-                        )}
-                        onClick={() =>
-                          setVariantDraft((prev) =>
-                            reconcileVariants(variantEditName, {
-                              ...prev,
-                              [group.key]: option.key
-                            })
-                          )
-                        }
-                      >
-                        <Text
-                          className={classnames(
-                            styles.variantChipText,
-                            active && styles.variantChipTextActive
-                          )}
-                        >
-                          {option.label}
-                        </Text>
-                      </View>
-                    );
-                  })}
-                </View>
-              </View>
-            ))}
-
-            {/* 写死的变式：灰着显示，只是让用户看 */}
-            {lockedVariantsOf(variantEditName, variantDraft).map((locked) => (
-              <View key={locked.groupKey} className={styles.variantRow}>
-                <Text className={styles.variantLabel}>{locked.groupLabel}</Text>
-                <View className={styles.variantOptions}>
-                  <View className={classnames(styles.variantChip, styles.variantChipLocked)}>
-                    <Text
-                      className={classnames(
-                        styles.variantChipText,
-                        styles.variantChipTextLocked
-                      )}
-                    >
-                      {locked.optionLabel}
-                    </Text>
-                  </View>
-                </View>
-              </View>
-            ))}
-            {/* 备注：所有动作都能写，练的时候直接带进训练 */}
-            <View className={styles.variantRow}>
-              <Text className={styles.variantLabel}>备注（选填）</Text>
-              <Textarea
-                className={styles.noteInput}
-                value={noteDraft}
-                maxlength={60}
-                autoHeight
-                adjustPosition={false}
-                placeholder="记一句自己的感受，例如：握窄一点更稳"
-                placeholderStyle="color:#4a4a55"
-                onInput={(event) => setNoteDraft(event.detail.value)}
-              />
-            </View>
-            </View>
-
-            {/* 底部固定行：确定在最右边 */}
-            <View className={styles.variantActions}>
-              <View className={styles.variantConfirm} onClick={saveVariantEditor}>
-                <Text className={styles.variantConfirmText}>确定</Text>
-              </View>
-            </View>
-            </ScrollView>
-          </View>
-        </View>
+      {/* 标签编辑器：与添加动作共用 ACTION CONFIG */}
+      {variantEditItem && variantEditInfo ? (
+        <ExerciseActionConfig
+          exerciseName={variantEditName}
+          muscle={exerciseMuscleTag(variantEditInfo, variantDraft).muscle}
+          equipment={variantEditInfo.equipment}
+          variants={variantDraft}
+          equipmentName={equipmentDraft}
+          note={noteDraft}
+          showNote
+          onVariantsChange={setVariantDraft}
+          onEquipmentNameChange={setEquipmentDraft}
+          onNoteChange={setNoteDraft}
+          onClose={() => setVariantEditKey(null)}
+          onConfirm={saveVariantEditor}
+        />
       ) : null}
 
       <ExercisePicker

@@ -3,7 +3,8 @@ import {
   MUSCLE_FEEL_OPTIONS,
   NEXT_ADJUSTMENT_OPTIONS,
   SET_ISSUE_OPTIONS,
-  STABILITY_OPTIONS
+  STABILITY_OPTIONS,
+  hasSetIssue
 } from '@/constants';
 import { getExerciseById } from '@/store/useExerciseStore';
 import type { Session } from '@/types';
@@ -57,8 +58,8 @@ export function buildSessionReview(session: Session, history: Session[]): Sessio
     const completion = `${doneSets.length}/${exercise.sets.length}`;
     const hardSets = doneSets.filter((set) => set.effort === 'hard').length;
     const easySets = doneSets.filter((set) => set.effort === 'easy').length;
-    const formIssues = doneSets.filter((set) => set.issues?.includes('form')).length;
-    const painIssues = doneSets.filter((set) => set.issues?.includes('pain')).length;
+    const formIssues = doneSets.filter((set) => hasSetIssue(set.issues, 'stability')).length;
+    const painIssues = doneSets.filter((set) => hasSetIssue(set.issues, 'pain')).length;
     const report = reports.get(exercise.key);
     const reps = doneSets.filter((set) => set.reps > 0).map((set) => set.reps);
     const repsDrop =
@@ -73,19 +74,23 @@ export function buildSessionReview(session: Session, history: Session[]): Sessio
         setSignals[set.id] = { label: '未完成', tone: 'bad' };
         return;
       }
-      if (set.issues?.includes('pain')) {
+      if (hasSetIssue(set.issues, 'pain')) {
         setSignals[set.id] = { label: '关节不适', tone: 'bad' };
         return;
       }
-      if (set.issues?.includes('form')) {
+      if (set.effort === 'incomplete') {
+        setSignals[set.id] = { label: '未完成', tone: 'bad' };
+        return;
+      }
+      if (hasSetIssue(set.issues, 'stability')) {
         setSignals[set.id] = { label: '动作不稳', tone: 'warn' };
         return;
       }
-      if (set.issues?.includes('fatigue') || set.effort === 'hard') {
+      if (hasSetIssue(set.issues, 'fatigue') || set.effort === 'hard') {
         setSignals[set.id] = { label: '接近极限', tone: 'warn' };
         return;
       }
-      if (set.effort === 'easy' || set.issues?.includes('light')) {
+      if (set.effort === 'easy' || hasSetIssue(set.issues, 'light')) {
         setSignals[set.id] = { label: '仍有余力', tone: 'good' };
         return;
       }

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Input, ScrollView } from '@tarojs/components';
 import dayjs from 'dayjs';
 import classnames from 'classnames';
@@ -7,7 +7,6 @@ import {
   MUSCLE_COLORS,
   MUSCLE_GROUPS,
   MUSCLE_LABELS,
-  equipmentNamePlaceholder,
   supportsEquipmentName
 } from '@/constants';
 import { matchesMuscleFilter, sortBySimilarity, sortFullbodyLast, useAllExercises, variantDefaultsFor } from '@/store/useExerciseStore';
@@ -16,12 +15,11 @@ import { useSessionStore } from '@/store/useSessionStore';
 import { equipmentExercisesOf, isEquipmentExercise } from '@/utils/equipmentExercises';
 import {
   defaultVariants,
-  lockedVariantsOf,
   reconcileVariants,
-  variantGroupsOf,
-  variantOptionsOf
+  variantGroupsOf
 } from '@/data/exerciseVariants';
 import MuscleTag from '@/components/MuscleTag';
+import ExerciseActionConfig from '@/components/ExerciseActionConfig';
 import { withAlpha } from '@/utils/format';
 import styles from './index.module.scss';
 
@@ -111,11 +109,6 @@ const ExercisePicker: React.FC<ExercisePickerProps> = ({
   const [variants, setVariants] = useState<ExerciseVariants>({});
   /** 器械名称（选填，只有支持的器械动作才显示输入框） */
   const [equipmentName, setEquipmentName] = useState('');
-  /** 配置练法下拉关闭 */
-  const [variantDragOffset, setVariantDragOffset] = useState(0);
-  const [variantDragging, setVariantDragging] = useState(false);
-  const variantDragStartY = useRef<number | null>(null);
-  const variantDragOffsetRef = useRef(0);
 
   useEffect(() => {
     if (visible) {
@@ -128,42 +121,6 @@ const ExercisePicker: React.FC<ExercisePickerProps> = ({
       setEquipmentName('');
     }
   }, [visible, defaultMuscle]);
-
-  useEffect(() => {
-    setVariantDragOffset(0);
-    variantDragOffsetRef.current = 0;
-    setVariantDragging(false);
-    variantDragStartY.current = null;
-  }, [variantTarget]);
-
-  const startVariantDrag = (event: any) => {
-    const touch = event.touches?.[0] ?? event.changedTouches?.[0];
-    if (!touch) return;
-    variantDragStartY.current = touch.clientY;
-    setVariantDragging(true);
-  };
-
-  const moveVariantDrag = (event: any) => {
-    if (variantDragStartY.current === null) return;
-    const touch = event.touches?.[0] ?? event.changedTouches?.[0];
-    if (!touch) return;
-    const distance = Math.max(0, touch.clientY - variantDragStartY.current);
-    const next = Math.min(180, distance);
-    variantDragOffsetRef.current = next;
-    setVariantDragOffset(next);
-  };
-
-  const endVariantDrag = () => {
-    if (variantDragStartY.current === null) return;
-    variantDragStartY.current = null;
-    setVariantDragging(false);
-    if (variantDragOffsetRef.current >= 72) {
-      setVariantTarget(null);
-      return;
-    }
-    variantDragOffsetRef.current = 0;
-    setVariantDragOffset(0);
-  };
 
   const pickMuscle = (next: MuscleFilter) => {
     setMuscle(next);
@@ -490,11 +447,6 @@ const ExercisePicker: React.FC<ExercisePickerProps> = ({
     picked.some((entry) => pickKeyOf(entry.exerciseId, entry.equipmentName) === variantKey);
   /** 器械名动作按基础动作名取变式（器械划船（鹦鹉螺）→ 器械划船） */
   const variantSheetName = variantTarget ? variantNameOf(variantTarget) : '';
-  const variantDisplayName = variantSheetName
-    ? equipmentName.trim()
-      ? `${variantSheetName} · ${equipmentName.trim()}`
-      : variantSheetName
-    : '';
 
   if (!visible) return null;
 
@@ -800,171 +752,22 @@ const ExercisePicker: React.FC<ExercisePickerProps> = ({
           )}
         </View>
 
-        {/* 变式弹层：握法 / 握距这类选择，选完确定才算选中这个动作 */}
         {variantTarget ? (
-          <View className={styles.variantMask} onClick={() => setVariantTarget(null)}>
-            <View
-              className={styles.variantSheet}
-              style={{
-                transform: variantDragOffset ? `translateY(${variantDragOffset}px)` : undefined,
-                transition: variantDragging ? 'none' : 'transform 0.18s ease-out'
-              }}
-              onClick={(event) => event.stopPropagation()}
-            >
-              <View
-                className={styles.variantDragArea}
-                onTouchStart={startVariantDrag}
-                onTouchMove={moveVariantDrag}
-                onTouchEnd={endVariantDrag}
-                onTouchCancel={endVariantDrag}
-              >
-                <View className={styles.dragHandle} />
-              </View>
-              <View
-                className={styles.variantHead}
-                onTouchStart={startVariantDrag}
-                onTouchMove={moveVariantDrag}
-                onTouchEnd={endVariantDrag}
-                onTouchCancel={endVariantDrag}
-              >
-                <View>
-                  <Text className={styles.variantKicker}>ACTION CONFIG</Text>
-                  <Text className={styles.variantTitle}>配置练法</Text>
-                </View>
-                <View className={styles.close} onClick={() => setVariantTarget(null)}>
-                  <Text className={styles.closeText}>✕</Text>
-                </View>
-              </View>
-
-              <View className={styles.variantExercise}>
-                <View
-                  className={styles.variantExerciseIcon}
-                  style={{
-                    borderColor: withAlpha(MUSCLE_COLORS[variantTarget.muscle], 0.36),
-                    backgroundColor: withAlpha(MUSCLE_COLORS[variantTarget.muscle], 0.13)
-                  }}
-                >
-                  <Text
-                    className={styles.variantExerciseIconText}
-                    style={{ color: MUSCLE_COLORS[variantTarget.muscle] }}
-                  >
-                    {variantTarget.name.slice(0, 1)}
-                  </Text>
-                </View>
-                <View className={styles.variantExerciseMain}>
-                  <Text className={styles.variantExerciseName} numberOfLines={1}>
-                    {variantDisplayName}
-                  </Text>
-                  <View className={styles.variantExerciseMeta}>
-                    <MuscleTag muscle={variantTarget.muscle} />
-                    <Text className={styles.variantEquipment}>{variantTarget.equipment}</Text>
-                  </View>
-                </View>
-                {editingPicked ? (
-                  <Text className={styles.variantRemembered}>已加入</Text>
-                ) : null}
-              </View>
-
-              <ScrollView scrollY className={styles.variantScroll}>
-                {supportsEquipmentName(variantSheetName) ? (
-                  <View className={styles.variantInputBlock}>
-                    <Text className={styles.variantInputLabel}>器械名称 · 选填</Text>
-                    <Input
-                      className={styles.variantInput}
-                      value={equipmentName}
-                      maxlength={12}
-                      placeholder={equipmentNamePlaceholder(variantSheetName)}
-                      placeholderStyle="color:#5f5f6c"
-                      adjustPosition={false}
-                      onInput={(event) => setEquipmentName(event.detail.value)}
-                    />
-                  </View>
-                ) : null}
-
-                {selectableGroupsOf(variantSheetName, variants).map((group) => (
-                  <View key={group.key} className={styles.variantGroup}>
-                    <View className={styles.variantGroupHead}>
-                      <Text className={styles.variantLabel}>{group.label}</Text>
-                      <Text className={styles.variantHint}>选择后自动记住</Text>
-                    </View>
-                    <View className={styles.variantOptions}>
-                      {variantOptionsOf(variantSheetName, group.key, variants).map((option) => {
-                        const active = variants[group.key] === option.key;
-                        return (
-                          <View
-                            key={option.key}
-                            className={classnames(
-                              styles.variantOption,
-                              active && styles.variantOptionActive
-                            )}
-                            onClick={() =>
-                              setVariants((prev) =>
-                                reconcileVariants(variantSheetName, {
-                                  ...prev,
-                                  [group.key]: option.key
-                                })
-                              )
-                            }
-                          >
-                            {active ? <Text className={styles.variantCheck}>✓</Text> : null}
-                            <Text
-                              className={classnames(
-                                styles.variantOptionText,
-                                active && styles.variantOptionTextActive
-                              )}
-                            >
-                              {option.label}
-                            </Text>
-                          </View>
-                        );
-                      })}
-                    </View>
-                  </View>
-                ))}
-
-                {/* 写死的变式：灰着显示、点不动，只是让用户看 */}
-                {lockedVariantsOf(variantSheetName, variants).map((item) => (
-                  <View key={item.groupKey} className={styles.variantGroup}>
-                    <View className={styles.variantGroupHead}>
-                      <Text className={styles.variantLabel}>{item.groupLabel}</Text>
-                      <Text className={styles.variantHint}>固定选项</Text>
-                    </View>
-                    <View className={styles.variantOptions}>
-                      <View className={classnames(styles.variantOption, styles.variantOptionLocked)}>
-                        <Text
-                          className={classnames(
-                            styles.variantOptionText,
-                            styles.variantOptionTextLocked
-                          )}
-                        >
-                          {item.optionLabel}
-                        </Text>
-                      </View>
-                    </View>
-                  </View>
-                ))}
-
-                <View className={styles.variantNote}>
-                  下次再选这个动作时，会自动带出当前练法和器械名称，不用重复配置。
-                </View>
-              </ScrollView>
-
-              <View className={styles.variantActions}>
-                {editingPicked ? (
-                  <Text className={styles.variantRemove} onClick={removeVariantTarget}>
-                    移除
-                  </Text>
-                ) : (
-                  <View />
-                )}
-                <View className={styles.variantConfirm} onClick={confirmVariant}>
-                  <Text className={styles.variantConfirmText}>
-                    {single ? singleConfirmText : '确定'}
-                  </Text>
-                </View>
-              </View>
-            </View>
-          </View>
+          <ExerciseActionConfig
+            exerciseName={variantSheetName}
+            muscle={variantTarget.muscle}
+            equipment={variantTarget.equipment}
+            variants={variants}
+            equipmentName={equipmentName}
+            statusText={editingPicked ? '已加入' : undefined}
+            confirmText={single ? singleConfirmText : '确定'}
+            removeText={editingPicked ? '移除' : undefined}
+            onVariantsChange={setVariants}
+            onEquipmentNameChange={setEquipmentName}
+            onClose={() => setVariantTarget(null)}
+            onConfirm={confirmVariant}
+            onRemove={removeVariantTarget}
+          />
         ) : null}
       </View>
     </View>

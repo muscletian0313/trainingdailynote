@@ -115,6 +115,12 @@ interface SessionState {
   deleteSessionsByPlan: (planId: string) => void;
   /** 清空全部历史记录 */
   clearSessions: () => void;
+  /** 撤销删除计划时恢复训练记录、进行中训练与组间歇 */
+  restoreSessionState: (
+    sessions: Session[],
+    active: Session | null,
+    restTimer: RestTimer | null
+  ) => void;
 }
 
 function createSets(count: number, weight: number, reps: number): WorkoutSet[] {
@@ -619,6 +625,12 @@ export const useSessionStore = create<SessionState>((set, get) => {
     clearSessions: () => {
       console.info('[Session] 清空全部训练记录');
       persistSessions([]);
+    },
+
+    restoreSessionState: (sessions, active, restTimer) => {
+      persistSessions(sessions);
+      persistActive(active);
+      persistRestTimer(restTimer);
     }
   };
 });

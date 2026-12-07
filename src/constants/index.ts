@@ -357,17 +357,70 @@ export interface ReviewChoice<T extends string> {
 export const SET_EFFORT_OPTIONS: ReviewChoice<SetEffort>[] = [
   { value: 'easy', label: '轻松', color: '#4ade80' },
   { value: 'good', label: '适中', color: '#facc15' },
-  { value: 'hard', label: '力竭', color: '#f87171' }
+  { value: 'hard', label: '力竭', color: '#f87171' },
+  { value: 'incomplete', label: '未完成', color: '#94a3b8' }
 ];
 
-/** 每组记录：快捷问题标签 */
-export const SET_ISSUE_OPTIONS: ReviewChoice<SetIssueTag>[] = [
-  { value: 'form', label: '动作不稳' },
-  { value: 'target', label: '目标感弱' },
-  { value: 'pain', label: '关节不适' },
-  { value: 'light', label: '重量偏轻' },
-  { value: 'fatigue', label: '提前力竭' }
-];
+/** 每组记录：不同主观余力下各自出现的 6 个问题 */
+export const SET_ISSUE_OPTIONS_BY_EFFORT: Record<
+  SetEffort,
+  ReviewChoice<SetIssueTag>[]
+> = {
+  easy: [
+    { value: 'easy_light', label: '重量偏轻' },
+    { value: 'easy_reps', label: '次数偏少' },
+    { value: 'easy_tempo', label: '节奏过快' },
+    { value: 'easy_rom', label: '幅度不足' },
+    { value: 'easy_target', label: '目标感弱' },
+    { value: 'easy_pump', label: '泵感不足' }
+  ],
+  good: [
+    { value: 'form', label: '动作不稳' },
+    { value: 'target', label: '目标感弱' },
+    { value: 'pain', label: '关节不适' },
+    { value: 'light', label: '重量偏轻' },
+    { value: 'fatigue', label: '提前力竭' },
+    { value: 'good_tempo', label: '节奏偏快' }
+  ],
+  hard: [
+    { value: 'hard_form', label: '动作变形' },
+    { value: 'hard_breath', label: '憋气过度' },
+    { value: 'hard_pain', label: '关节疼痛' },
+    { value: 'hard_comp', label: '目标肌群代偿' },
+    { value: 'hard_load', label: '重量过重' },
+    { value: 'hard_speed', label: '速度明显下降' }
+  ],
+  incomplete: [
+    { value: 'incomplete_fatigue', label: '提前力竭' },
+    { value: 'incomplete_load', label: '重量过重' },
+    { value: 'incomplete_reps', label: '次数不足' },
+    { value: 'incomplete_control', label: '动作失控' },
+    { value: 'incomplete_pain', label: '关节不适' },
+    { value: 'incomplete_state', label: '状态不佳' }
+  ]
+};
+
+/** 用于历史记录和复盘统一查标签文案 */
+export const SET_ISSUE_OPTIONS: ReviewChoice<SetIssueTag>[] = Object.values(
+  SET_ISSUE_OPTIONS_BY_EFFORT
+).flat();
+
+/** 不同强度下的问题码统一归到复盘使用的语义组 */
+export const SET_ISSUE_GROUPS = {
+  stability: ['form', 'hard_form', 'incomplete_control', 'easy_rom'],
+  pain: ['pain', 'hard_pain', 'incomplete_pain'],
+  target: ['target', 'easy_target'],
+  light: ['light', 'easy_light', 'easy_reps', 'easy_pump'],
+  fatigue: ['fatigue', 'hard_speed']
+} as const;
+
+export function hasSetIssue(
+  issues: SetIssueTag[] | undefined,
+  group: keyof typeof SET_ISSUE_GROUPS
+): boolean {
+  const values: readonly SetIssueTag[] = SET_ISSUE_GROUPS[group];
+  return Boolean(issues?.some((issue) => values.includes(issue)));
+}
 
 /** 动作结束后的主观小结 */
 export const MUSCLE_FEEL_OPTIONS: ReviewChoice<ExerciseMuscleFeel>[] = [

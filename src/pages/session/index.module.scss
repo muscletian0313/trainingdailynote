@@ -994,6 +994,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8rpx;
 }
 
 .restInfo {
@@ -1028,146 +1029,188 @@
   color: $color-text-inverse;
 }
 
-/* 组间歇：弹出式圆环计时器 */
-.restMask {
+/* 上一组反馈未处理，阻止继续完成新组 */
+.feedbackGuardMask {
   position: fixed;
   top: 0;
   right: 0;
   bottom: 0;
   left: 0;
-  z-index: 150;
-  background: rgba(0, 0, 0, 0.65);
+  z-index: 1300;
+  padding: 0 40rpx;
+  box-sizing: border-box;
+  background: $color-bg-mask;
   @include flex-center;
 }
 
-.restCard {
-  width: 620rpx;
-  padding: $spacing-lg;
-  border-radius: $radius-lg;
-  background: $color-bg-card;
-  box-shadow: $shadow-popup;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.restTopRow {
+.feedbackGuardCard {
   width: 100%;
-  display: flex;
-  justify-content: flex-end;
+  max-width: 640rpx;
+  padding: 24rpx;
+  box-sizing: border-box;
+  border: 2rpx solid rgba(255, 107, 44, 0.42);
+  border-radius: $radius-hard-card;
+  background:
+    radial-gradient(circle at 100% 0, rgba(255, 107, 44, 0.16), transparent 36%),
+    $color-bg-card;
+  box-shadow: 0 10rpx 0 $color-hard-shadow;
+  animation: feedbackGuardIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.restTips {
-  width: 100%;
-  margin-top: $spacing-md;
-}
+@keyframes feedbackGuardIn {
+  from {
+    opacity: 0;
+    transform: translateY(18rpx) scale(0.97);
+  }
 
-.restTip {
-  display: block;
-  font-size: $font-size-xs;
-  line-height: $line-height-normal;
-  color: $color-text-tertiary;
-}
-
-.restMinBtn {
-  flex-shrink: 0;
-  height: 48rpx;
-  margin-left: $spacing-sm;
-  padding: 0 $spacing-md;
-  border-radius: $radius-round;
-  background: $color-bg-hover;
-  @include flex-center;
-
-  &:active {
-    background: $color-border;
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
-.restMinBtnText {
-  font-size: $font-size-xs;
-  color: $color-text-secondary;
-}
-
-.restTitle {
-  margin-top: $spacing-md;
-  font-size: $font-size-lg;
-  font-weight: $font-weight-semibold;
-  color: $color-text-primary;
-}
-
-/* 圆环：外层用 conic-gradient 画进度，内层盖住中间形成环 */
-.ring {
-  position: relative;
-  width: 360rpx;
-  height: 360rpx;
-  margin-top: $spacing-md;
-  border-radius: 50%;
-  background: $color-surface-mid;
-  @include flex-center;
-}
-
-.ringInner {
-  width: 300rpx;
-  height: 300rpx;
-  border-radius: 50%;
-  background: $color-bg-card;
-  @include flex-center;
-}
-
-.ringTime {
-  font-size: 76rpx;
-  font-weight: $font-weight-bold;
-  color: $color-text-primary;
-}
-
-.ringTotal {
-  margin-top: $spacing-sm;
-  font-size: $font-size-sm;
-  color: $color-text-tertiary;
-}
-
-.restActions {
-  width: 100%;
+.feedbackGuardTop {
   display: flex;
   align-items: center;
-  margin-top: $spacing-lg;
+  justify-content: space-between;
 }
 
-.restAdjust {
-  flex: 1;
-  height: $button-height-sm;
-  margin-right: $spacing-sm;
-  border-radius: $radius-sm;
-  background: $color-bg-hover;
-  @include flex-center;
-
-  &:active {
-    background: $color-border;
-  }
+.feedbackGuardLive {
+  display: flex;
+  align-items: center;
+  color: $color-primary;
+  font-size: 18rpx;
+  font-weight: 900;
+  letter-spacing: 2rpx;
 }
 
-.restAdjustText {
-  font-size: $font-size-md;
-  font-weight: $font-weight-semibold;
-  color: $color-text-primary;
-}
-
-.restDone {
-  flex: 1.2;
-  height: $button-height-sm;
-  border-radius: $radius-sm;
+.feedbackGuardDot {
+  width: 10rpx;
+  height: 10rpx;
+  margin-right: 10rpx;
+  border-radius: 50%;
   background: $color-primary;
+  box-shadow: 0 0 0 7rpx rgba(255, 107, 44, 0.08);
+}
+
+.feedbackGuardBadge {
+  padding: 4rpx 12rpx;
+  border: 2rpx solid rgba(255, 107, 44, 0.34);
+  border-radius: 6rpx;
+  background: rgba(255, 107, 44, 0.1);
+  color: $color-primary;
+  font-size: 18rpx;
+  font-weight: 800;
+}
+
+.feedbackGuardHead {
+  display: flex;
+  align-items: center;
+  margin-top: 22rpx;
+}
+
+.feedbackGuardIcon {
+  width: 76rpx;
+  height: 76rpx;
+  flex-shrink: 0;
+  border: 2rpx solid rgba(255, 107, 44, 0.42);
+  border-radius: 18rpx;
+  background: rgba(255, 107, 44, 0.1);
+  color: $color-primary;
+  font-size: 38rpx;
+  font-weight: 900;
   @include flex-center;
+}
+
+.feedbackGuardCopy {
+  flex: 1;
+  min-width: 0;
+  margin-left: 18rpx;
+}
+
+.feedbackGuardTitle {
+  display: block;
+  color: $color-text-primary;
+  font-size: 35rpx;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -0.5rpx;
+}
+
+.feedbackGuardDesc {
+  display: block;
+  margin-top: 8rpx;
+  color: $color-text-tertiary;
+  font-size: 23rpx;
+  line-height: 1.45;
+}
+
+.feedbackGuardTimer {
+  margin-top: 22rpx;
+  padding: 17rpx 18rpx;
+  border: 2rpx solid $color-divider;
+  border-radius: 12rpx;
+  background: $color-bg-input;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.feedbackGuardTimerLabel {
+  color: $color-text-secondary;
+  font-size: 22rpx;
+}
+
+.feedbackGuardTimerValue {
+  color: $color-text-primary;
+  font-size: 31rpx;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.feedbackGuardActions {
+  margin-top: 24rpx;
+  display: flex;
+  gap: 16rpx;
+}
+
+.feedbackGuardExpand,
+.feedbackGuardSkip {
+  height: 88rpx;
+  flex: 1;
+  border-radius: $radius-hard-btn;
+  @include flex-center;
+}
+
+.feedbackGuardExpand {
+  background: $color-primary;
+  box-shadow: 0 6rpx 0 $color-hard-shadow-primary;
 
   &:active {
-    transform: scale(0.98);
+    transform: translateY(4rpx);
+    box-shadow: 0 2rpx 0 $color-hard-shadow-primary;
   }
 }
 
-.restDoneText {
-  font-size: $font-size-md;
-  font-weight: $font-weight-bold;
+.feedbackGuardExpandText {
   color: $color-text-inverse;
+  font-size: 27rpx;
+  font-weight: 900;
+}
+
+.feedbackGuardSkip {
+  border: 2rpx solid $color-border;
+  background: $color-bg-hover;
+
+  &:active {
+    background: $color-border;
+  }
+}
+
+.feedbackGuardSkipText {
+  color: $color-text-secondary;
+  font-size: 27rpx;
+  font-weight: 800;
 }
 
 /* 空状态容器 */
@@ -1395,202 +1438,5 @@
 .resultBtnText {
   font-size: $font-size-md;
   font-weight: $font-weight-bold;
-  color: $color-text-inverse;
-}
-
-/* 标签编辑器：底部弹层（改变式 / 器械名称） */
-.variantMask {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 200;
-  background: rgba(0, 0, 0, 0.62);
-  display: flex;
-  align-items: flex-end;
-}
-
-.variantSheet {
-  width: 100%;
-  max-height: 80vh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  border-radius: $radius-lg $radius-lg 0 0;
-  background: $color-bg-card;
-  animation: variantSlideUp 0.22s ease-out;
-  overflow: hidden;
-}
-
-/* 选项多的时候在弹层内部滚动（小程序 view 的 overflow 不可靠，用 ScrollView） */
-.variantScroll {
-  flex: 1;
-  min-height: 0;
-  max-height: 80vh;
-  box-sizing: border-box;
-}
-
-@keyframes variantSlideUp {
-  from {
-    transform: translateY(100%);
-  }
-  to {
-    transform: translateY(0);
-  }
-}
-
-.variantHead {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: $spacing-lg $page-padding $spacing-md;
-  background: $color-bg-card;
-}
-
-.variantBody {
-  padding: 0 $page-padding;
-  box-sizing: border-box;
-}
-
-/* 标题 + 器械名称并排：器械名称吃掉剩余宽度，紧贴在动作名右边 */
-.variantHeadMain {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  margin-right: $spacing-sm;
-}
-
-.variantTitle {
-  flex-shrink: 0;
-  max-width: 50%;
-  font-size: 37rpx;
-  line-height: 1.2;
-  font-weight: $font-weight-bold;
-  color: $color-text-primary;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.variantHeadInput {
-  flex: 1;
-  min-width: 0;
-  height: 60rpx;
-  margin-left: $spacing-md;
-  padding: 0 $spacing-sm;
-  box-sizing: border-box;
-  align-self: center;
-  border-radius: $radius-sm;
-  background: $color-bg-input;
-  font-size: $font-size-xs;
-  color: $color-text-primary;
-}
-
-.variantClose {
-  width: 56rpx;
-  height: 56rpx;
-  border-radius: $radius-round;
-  @include flex-center;
-}
-
-.variantCloseText {
-  font-size: $font-size-md;
-  color: $color-text-tertiary;
-}
-
-.variantRow {
-  margin-bottom: $spacing-md;
-}
-
-.variantLabel {
-  display: block;
-  margin-bottom: $spacing-sm;
-  font-size: $font-size-xs;
-  color: $color-text-tertiary;
-}
-
-/* 备注输入：多行，跟弹层里其他输入框同一套底色 */
-.noteInput {
-  width: 100%;
-  min-height: 96rpx;
-  box-sizing: border-box;
-  padding: 16rpx $spacing-sm;
-  border-radius: $radius-sm;
-  background: $color-bg-input;
-  font-size: $font-size-xs;
-  line-height: 1.5;
-  color: $color-text-primary;
-}
-
-.variantOptions {
-  display: flex;
-  flex-wrap: wrap;
-}
-
-.variantChip {
-  height: 64rpx;
-  padding: 0 28rpx;
-  margin: 0 $spacing-sm $spacing-sm 0;
-  border-radius: $radius-button;
-  border: 2rpx solid $color-border;
-  @include flex-center;
-  transition: all $transition-fast;
-}
-
-.variantChipActive {
-  border-color: $color-primary;
-  background: $color-primary-soft;
-}
-
-.variantChipText {
-  font-size: $font-size-sm;
-  color: $color-text-secondary;
-  white-space: nowrap;
-}
-
-.variantChipTextActive {
-  color: $color-primary;
-  font-weight: $font-weight-semibold;
-}
-
-.variantChipLocked {
-  border-style: dashed;
-  background: $color-bg-hover;
-}
-
-.variantChipTextLocked {
-  color: $color-text-tertiary;
-}
-
-.variantActions {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  padding: $spacing-md $page-padding calc(env(safe-area-inset-bottom) + 24rpx);
-  border-top: 2rpx solid $color-divider;
-  background: $color-bg-card;
-}
-
-.variantConfirm {
-  flex-shrink: 0;
-  min-width: 200rpx;
-  height: 80rpx;
-  padding: 0 $spacing-xl;
-  border-radius: $radius-button;
-  background: $color-primary;
-  @include flex-center;
-}
-
-.variantConfirmText {
-  font-size: $font-size-md;
-  font-weight: $font-weight-semibold;
   color: $color-text-inverse;
 }

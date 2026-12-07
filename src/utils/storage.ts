@@ -32,7 +32,9 @@ export const STORAGE_KEYS = {
   /** 主题：橙黑 / 橙白 */
   theme: 'fitlog.theme',
   /** 组间歇计时器：离开训练页再回来要继续，存结束时间戳（离开期间照常流逝） */
-  activeRestTimer: 'fitlog.activeRestTimer'
+  activeRestTimer: 'fitlog.activeRestTimer',
+  /** 收起中的组反馈对应哪一组，返回训练页后用于展开 */
+  pendingFeedbackSet: 'fitlog.pendingFeedbackSet'
 };
 
 /** 读取 JSON 数据，失败时返回兜底值 */
