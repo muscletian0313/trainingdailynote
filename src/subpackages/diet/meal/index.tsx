@@ -53,6 +53,7 @@ const DietEntryRow: React.FC<DietEntryRowProps> = ({
           styles.foodSwipeDelete,
           swipeOpen && styles.foodSwipeDeleteOpen
         )}
+        onTouchStart={(event) => event.stopPropagation()}
         onClick={(event) => {
           event.stopPropagation();
           onRemove();
@@ -79,7 +80,10 @@ const DietEntryRow: React.FC<DietEntryRowProps> = ({
             ? { transform: `translate3d(${offsetPx.toFixed(3)}px, 0, 0)` }
             : undefined
         }
-        onTouchStart={(event) => onSwipeStart(entry.id, event)}
+        onTouchStart={(event) => {
+          event.stopPropagation();
+          onSwipeStart(entry.id, event);
+        }}
         onTouchMove={onSwipeMove}
         onTouchEnd={onSwipeEnd}
         onTouchCancel={onSwipeEnd}
@@ -283,7 +287,13 @@ const MealPage: React.FC = () => {
   const title = isDayMode ? `${dateLabel}饮食` : `${dateLabel} ${MEAL_LABELS[meal]}`;
 
   return (
-    <View className={classnames(styles.page, themeClass)} onClick={closeFoodSwipe}>
+    <View
+      className={classnames(styles.page, themeClass)}
+      onTouchStart={() => {
+        if (swipeEntryId) closeFoodSwipe();
+      }}
+      onClick={closeFoodSwipe}
+    >
       <View className={styles.pageHead}>
         <Text className={styles.pageBack} onClick={() => Taro.navigateBack()}>
           ‹

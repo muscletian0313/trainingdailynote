@@ -164,6 +164,7 @@ const HomePage: React.FC = () => {
   const onSwipeStart = (planId: string, event: any) => {
     const touch = event.touches?.[0];
     if (!touch) return;
+    event.stopPropagation?.();
     if (swipePlanId && swipePlanId !== planId) {
       setSwipePlanId(null);
       setSwipeOffset(0);
@@ -493,6 +494,7 @@ const HomePage: React.FC = () => {
             styles.swipeDelete,
             swipeOpen && styles.swipeDeleteOpen
           )}
+          onTouchStart={(event) => event.stopPropagation()}
           onClick={() => handleDeletePlan(plan)}
         >
           <View className={styles.swipeDeleteIcon}>
@@ -673,7 +675,13 @@ const HomePage: React.FC = () => {
   };
 
   return (
-    <View className={classnames(styles.page, themeClass)} onClick={closeSwipe}>
+    <View
+      className={classnames(styles.page, themeClass)}
+      onTouchStart={() => {
+        if (swipePlanId) closeSwipe();
+      }}
+      onClick={closeSwipe}
+    >
       <View className={styles.header}>
         <Text className={styles.greeting}>
           {greeting}，{profile.nickname}
