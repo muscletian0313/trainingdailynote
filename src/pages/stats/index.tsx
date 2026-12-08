@@ -1,8 +1,8 @@
 ﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿import React, { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Image, ScrollView } from '@tarojs/components';
-import Taro from '@tarojs/taro';
+import Taro, { useDidShow } from '@tarojs/taro';
 import { navigateTo } from '@/utils/taro';
-import { loadJSON, saveJSON, STORAGE_KEYS } from '@/utils/storage';
+import { loadJSON, removeKey, saveJSON, STORAGE_KEYS } from '@/utils/storage';
 import dayjs from 'dayjs';
 import classnames from 'classnames';
 import { MEAL_KEYS, MEAL_LABELS, MUSCLE_COLORS, MUSCLE_GROUPS, MUSCLE_LABELS, SNACK_KEYS } from '@/constants';
@@ -83,6 +83,16 @@ const StatsPage: React.FC = () => {
 
   /** 日历 tab：训练 / 饮食 / 体重维度 */
   const [calendarTab, setCalendarTab] = useState<'training' | 'diet' | 'body'>('training');
+  useDidShow(() => {
+    const pendingTab = loadJSON<'training' | 'diet' | 'body' | null>(
+      STORAGE_KEYS.calendarTab,
+      null
+    );
+    if (pendingTab) {
+      setCalendarTab(pendingTab);
+      removeKey(STORAGE_KEYS.calendarTab);
+    }
+  });
   /** 加餐折叠块：默认收起，有记录时自动展开 */
   const [snackOpen, setSnackOpen] = useState<boolean>(false);
   /** PR 趋势图当前选中的动作；默认跟随 1RM 最高的那一项 */

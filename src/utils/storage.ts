@@ -31,6 +31,8 @@ export const STORAGE_KEYS = {
   prFilter: 'fitlog.prFilter',
   /** 主题：橙黑 / 橙白 */
   theme: 'fitlog.theme',
+  /** 从首页进入日历 Tab 时指定初始模式 */
+  calendarTab: 'fitlog.calendarTab',
   /** 组间歇计时器：离开训练页再回来要继续，存结束时间戳（离开期间照常流逝） */
   activeRestTimer: 'fitlog.activeRestTimer',
   /** 收起中的组反馈对应哪一组，返回训练页后用于展开 */
