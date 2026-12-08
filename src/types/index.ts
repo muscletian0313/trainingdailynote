@@ -404,6 +404,15 @@ export interface DietEntry {
   sodium: number;
 }
 
+/** 饮食套餐：保存某个餐次的一组食物快照，套用时重新生成记录 id */
+export interface DietMealTemplate {
+  id: string;
+  name: string;
+  sourceMeal: MealKey;
+  entries: Omit<DietEntry, 'id'>[];
+  createdAt: number;
+}
+
 /** 一天的饮食记录（一天一条，再填就是覆盖） */
 export interface DietDay {
   date: string;

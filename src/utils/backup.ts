@@ -10,6 +10,7 @@ import { useProfileStore } from '@/store/useProfileStore';
 import type {
   BodyRecord,
   DietDay,
+  DietMealTemplate,
   Exercise,
   FoodItem,
   Plan,
@@ -25,6 +26,7 @@ export interface BackupData {
   customExercises: Exercise[];
   dietDays: Record<string, DietDay>;
   dietCustomFoods: FoodItem[];
+  dietMealTemplates: DietMealTemplate[];
   dietTarget: DietMacros | null;
   bodyRecords: BodyRecord[];
   bodyTargetWeight?: number;
@@ -69,6 +71,7 @@ export function buildBackup(): BackupPayload {
       customExercises: useExerciseStore.getState().customExercises,
       dietDays: useDietStore.getState().days,
       dietCustomFoods: useDietStore.getState().customFoods,
+      dietMealTemplates: useDietStore.getState().mealTemplates,
       dietTarget: useDietStore.getState().target,
       bodyRecords: body.records,
       bodyTargetWeight: body.targetWeight,
@@ -114,6 +117,7 @@ const EMPTY_DATA: BackupData = {
   customExercises: [],
   dietDays: {},
   dietCustomFoods: [],
+  dietMealTemplates: [],
   dietTarget: null,
   bodyRecords: [],
   bodyTargetWeight: undefined,
@@ -148,6 +152,9 @@ export function parseBackup(text: string): { ok: true; payload: BackupPayload } 
         dietCustomFoods: Array.isArray(data.dietCustomFoods)
           ? data.dietCustomFoods
           : EMPTY_DATA.dietCustomFoods,
+        dietMealTemplates: Array.isArray(data.dietMealTemplates)
+          ? data.dietMealTemplates
+          : EMPTY_DATA.dietMealTemplates,
         dietTarget: (data.dietTarget ?? null) as DietMacros | null,
         bodyRecords: Array.isArray(data.bodyRecords) ? data.bodyRecords : EMPTY_DATA.bodyRecords,
         bodyTargetWeight: data.bodyTargetWeight,
@@ -181,6 +188,7 @@ export function applyBackup(payload: BackupPayload): void {
   saveJSON(STORAGE_KEYS.customExercises, data.customExercises);
   saveJSON(STORAGE_KEYS.dietDays, data.dietDays);
   saveJSON(STORAGE_KEYS.dietCustomFoods, data.dietCustomFoods);
+  saveJSON(STORAGE_KEYS.dietMealTemplates, data.dietMealTemplates);
   saveJSON(STORAGE_KEYS.dietTarget, data.dietTarget);
   saveJSON(STORAGE_KEYS.bodyRecords, data.bodyRecords);
   // 没设目标体重时清掉这个 key，不要写入 undefined
@@ -199,6 +207,7 @@ export function applyBackup(payload: BackupPayload): void {
   useDietStore.setState({
     days: data.dietDays,
     customFoods: data.dietCustomFoods,
+    mealTemplates: data.dietMealTemplates,
     target: data.dietTarget
   });
   useBodyStore.setState({

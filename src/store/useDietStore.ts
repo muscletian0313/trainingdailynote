@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import dayjs from 'dayjs';
-import type { DietDay, DietEntry, FoodItem, MealKey } from '@/types';
+import type { DietDay, DietEntry, DietMealTemplate, FoodItem, MealKey } from '@/types';
 import { loadJSON, removeKey, saveJSON, STORAGE_KEYS } from '@/utils/storage';
 import { uid } from '@/utils/id';
 import { emptyMeals, type DietMacros } from '@/utils/diet';
@@ -12,12 +12,21 @@ import { emptyMeals, type DietMacros } from '@/utils/diet';
 interface DietState {
   days: Record<string, DietDay>;
   customFoods: FoodItem[];
+  mealTemplates: DietMealTemplate[];
   /** 用户自己设的目标（三大宏量）；为空就用按体重估的默认值 */
   target: DietMacros | null;
   setTarget: (target: DietMacros) => void;
   addCustomFood: (input: Omit<FoodItem, 'id' | 'isCustom'>) => FoodItem;
   updateCustomFood: (food: FoodItem) => void;
   removeCustomFood: (id: string) => void;
+  /** 把某个餐次当前食物保存为套餐 */
+  saveMealTemplate: (
+    name: string,
+    sourceMeal: MealKey,
+    entries: DietEntry[]
+  ) => DietMealTemplate | null;
+  /** 把套餐全部食物追加到当前餐次 */
+  applyMealTemplate: (date: string, meal: MealKey, templateId: string) => void;
   addEntry: (date: string, meal: MealKey, entry: Omit<DietEntry, 'id'>) => void;
   /** 更新已有记录的克数（营养自动按比例重算） */
   updateEntry: (date: string, meal: MealKey, entryId: string, entry: Omit<DietEntry, 'id'>) => void;
@@ -38,6 +47,7 @@ function readDay(days: Record<string, DietDay>, date: string): DietDay {
 export const useDietStore = create<DietState>((set, get) => ({
   days: loadJSON<Record<string, DietDay>>(STORAGE_KEYS.dietDays, {}),
   customFoods: loadJSON<FoodItem[]>(STORAGE_KEYS.dietCustomFoods, []),
+  mealTemplates: loadJSON<DietMealTemplate[]>(STORAGE_KEYS.dietMealTemplates, []),
   target: loadJSON<DietMacros | null>(STORAGE_KEYS.dietTarget, null),
 
   setTarget: (target) => {
@@ -63,6 +73,36 @@ export const useDietStore = create<DietState>((set, get) => ({
     const customFoods = get().customFoods.filter((item) => item.id !== id);
     saveJSON(STORAGE_KEYS.dietCustomFoods, customFoods);
     set({ customFoods });
+  },
+
+  saveMealTemplate: (name, sourceMeal, entries) => {
+    if (!entries.length) return null;
+    const template: DietMealTemplate = {
+      id: uid('diet_tpl'),
+      name: name.trim() || '饮食套餐',
+      sourceMeal,
+      entries: entries.map(({ id: _id, ...entry }) => ({ ...entry })),
+      createdAt: Date.now()
+    };
+    const mealTemplates = [template, ...get().mealTemplates];
+    saveJSON(STORAGE_KEYS.dietMealTemplates, mealTemplates);
+    set({ mealTemplates });
+    return template;
+  },
+
+  applyMealTemplate: (date, meal, templateId) => {
+    const template = get().mealTemplates.find((item) => item.id === templateId);
+    if (!template) return;
+    const days = { ...get().days };
+    const day = readDay(days, date);
+    const entries = template.entries.map((entry) => ({ ...entry, id: uid('diet') }));
+    days[date] = {
+      ...day,
+      meals: { ...day.meals, [meal]: [...day.meals[meal], ...entries] },
+      updatedAt: Date.now()
+    };
+    saveJSON(STORAGE_KEYS.dietDays, days);
+    set({ days });
   },
 
   addEntry: (date, meal, entry) => {
@@ -129,7 +169,8 @@ export const useDietStore = create<DietState>((set, get) => ({
   clearDiet: () => {
     removeKey(STORAGE_KEYS.dietDays);
     removeKey(STORAGE_KEYS.dietCustomFoods);
+    removeKey(STORAGE_KEYS.dietMealTemplates);
     removeKey(STORAGE_KEYS.dietTarget);
-    set({ days: {}, customFoods: [], target: null });
+    set({ days: {}, customFoods: [], mealTemplates: [], target: null });
   }
 }));

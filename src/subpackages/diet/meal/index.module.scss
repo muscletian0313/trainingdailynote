@@ -179,6 +179,12 @@
   color: $color-text-tertiary;
 }
 
+.saveTemplate {
+  font-size: $font-size-xs;
+  font-weight: $font-weight-semibold;
+  color: $color-primary;
+}
+
 .foodCardEmpty {
   display: block;
   padding: $spacing-lg 0;

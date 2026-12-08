@@ -21,6 +21,8 @@ export const STORAGE_KEYS = {
   dietDays: 'fitlog.dietDays',
   /** 饮食：用户自定义食物 */
   dietCustomFoods: 'fitlog.dietCustomFoods',
+  /** 饮食：用户保存的套餐 */
+  dietMealTemplates: 'fitlog.dietMealTemplates',
   /** 饮食：用户自己设的营养目标（碳水/蛋白/脂肪） */
   dietTarget: 'fitlog.dietTarget',
   /** 饮食：扫码得到过的食物（条码 → 食物），避免重复请求 */

@@ -8,7 +8,7 @@ import { MEAL_KEYS, MEAL_LABELS, SNACK_KEYS } from '@/constants';
 import { findFood, foodIcon, foodPhotoThumb } from '@/data/foods';
 import { useDietStore } from '@/store/useDietStore';
 import { dayTotals, mealTotals } from '@/utils/diet';
-import { navigateTo } from '@/utils/taro';
+import { navigateTo, showToast } from '@/utils/taro';
 import { usePageTheme } from '@/hooks/usePageTheme';
 import styles from './index.module.scss';
 
@@ -133,6 +133,7 @@ const MealPage: React.FC = () => {
   const customFoods = useDietStore((state) => state.customFoods);
   const days = useDietStore((state) => state.days);
   const removeEntry = useDietStore((state) => state.removeEntry);
+  const saveMealTemplate = useDietStore((state) => state.saveMealTemplate);
 
   const diet = days[date];
   const dateLabel = dayjs(date).format('M月D日');
@@ -140,7 +141,6 @@ const MealPage: React.FC = () => {
   /** 单餐页数据 */
   const mealEntries = diet?.meals?.[meal] ?? [];
   const mealSum = mealTotals(mealEntries);
-  const totalGrams = mealEntries.reduce((sum, entry) => sum + entry.grams, 0);
 
   /** 单日页数据 */
   const daySum = useMemo(() => dayTotals(diet), [diet]);
@@ -282,6 +282,19 @@ const MealPage: React.FC = () => {
   const removeFoodEntry = (mealKey: MealKey, entryId: string) => {
     closeFoodSwipe();
     removeEntry(date, mealKey, entryId);
+  };
+
+  const saveCurrentMealAsTemplate = () => {
+    if (!mealEntries.length) {
+      showToast({ title: '先添加食物再存套餐', icon: 'none' });
+      return;
+    }
+    const template = saveMealTemplate(
+      `${MEAL_LABELS[meal]}套餐`,
+      meal,
+      mealEntries
+    );
+    if (template) showToast({ title: '已存为套餐', icon: 'none' });
   };
 
   const title = isDayMode ? `${dateLabel}饮食` : `${dateLabel} ${MEAL_LABELS[meal]}`;
@@ -442,7 +455,9 @@ const MealPage: React.FC = () => {
           <View className={styles.foodCard}>
             <View className={styles.foodCardHead}>
               <Text className={styles.foodCardTitle}>食物 {mealEntries.length} 个</Text>
-              <Text className={styles.foodCardGrams}>{totalGrams} 克</Text>
+              <Text className={styles.saveTemplate} onClick={saveCurrentMealAsTemplate}>
+                存为套餐
+              </Text>
             </View>
 
             {mealEntries.length ? (

@@ -3,23 +3,32 @@ import { View, Text, Input, ScrollView, Image } from '@tarojs/components';
 import Taro, { useRouter } from '@tarojs/taro';
 import dayjs from 'dayjs';
 import classnames from 'classnames';
-import type { DietEntry, DietDay, FoodCategory, FoodItem, MealKey } from '@/types';
+import type {
+  DietEntry,
+  DietDay,
+  DietMealTemplate,
+  FoodCategory,
+  FoodItem,
+  MealKey
+} from '@/types';
 import { FOOD_CATEGORIES, FOOD_CATEGORY_LABELS, MEAL_LABELS } from '@/constants';
 import { PRESET_FOODS, findFood, foodIcon, foodPhoto, foodPhotoThumb } from '@/data/foods';
 import { useDietStore } from '@/store/useDietStore';
 import { useKeyboardHeight } from '@/utils/keyboard';
 import { showToast } from '@/utils/taro';
+import { mealTotals } from '@/utils/diet';
 import { scanBarcode, fetchFoodByBarcode, readBarcodeCache, saveBarcodeFood } from '@/utils/barcode';
 import { usePageTheme } from '@/hooks/usePageTheme';
 import CloseButton from '@/components/CloseButton';
 import styles from './index.module.scss';
 
 /** 食物分类侧栏 key */
-type RailKey = 'common' | 'custom' | FoodCategory;
+type RailKey = 'common' | 'custom' | 'templates' | FoodCategory;
 
 const RAILS: { key: RailKey; label: string }[] = [
   { key: 'common', label: '常见' },
   { key: 'custom', label: '自定义' },
+  { key: 'templates', label: '套餐' },
   ...FOOD_CATEGORIES.map((key) => ({ key, label: FOOD_CATEGORY_LABELS[key] }))
 ];
 
@@ -82,12 +91,14 @@ const FoodPickerPage: React.FC = () => {
   const meal: MealKey = MEAL_LABELS[rawMeal] ? rawMeal : 'breakfast';
 
   const customFoods = useDietStore((state) => state.customFoods);
+  const mealTemplates = useDietStore((state) => state.mealTemplates);
   const days = useDietStore((state) => state.days);
   const addEntry = useDietStore((state) => state.addEntry);
   const updateEntry = useDietStore((state) => state.updateEntry);
   const removeEntry = useDietStore((state) => state.removeEntry);
   const copyYesterday = useDietStore((state) => state.copyYesterday);
   const addCustomFood = useDietStore((state) => state.addCustomFood);
+  const applyMealTemplate = useDietStore((state) => state.applyMealTemplate);
   const keyboardHeight = useKeyboardHeight();
 
   const [rail, setRail] = useState<RailKey>('common');
@@ -120,6 +131,7 @@ const FoodPickerPage: React.FC = () => {
   const allFoods = useMemo(() => [...customFoods, ...PRESET_FOODS], [customFoods]);
 
   const foodList = useMemo(() => {
+    if (rail === 'templates') return [];
     const text = keyword.trim();
     return allFoods.filter((item) => {
       const okRail =
@@ -182,6 +194,11 @@ const FoodPickerPage: React.FC = () => {
 
   const quickAdd = (food: FoodItem) => {
     addEntry(date, meal, entryOf(food, DEFAULT_GRAMS));
+  };
+
+  const useTemplate = (template: DietMealTemplate) => {
+    applyMealTemplate(date, meal, template.id);
+    showToast({ title: `已添加${template.name}`, icon: 'none' });
   };
 
   const pickPhoto = async () => {
@@ -332,9 +349,15 @@ const FoodPickerPage: React.FC = () => {
           <View className={styles.foodPane}>
             <View className={styles.paneHead}>
               <Text className={styles.paneTitle}>
-                {rail === 'common' ? '常见食物' : RAILS.find((item) => item.key === rail)?.label}
+                {rail === 'templates'
+                  ? '我的套餐'
+                  : rail === 'common'
+                    ? '常见食物'
+                    : RAILS.find((item) => item.key === rail)?.label}
               </Text>
-              <Text className={styles.paneCount}>{foodList.length} 种</Text>
+              <Text className={styles.paneCount}>
+                {rail === 'templates' ? `${mealTemplates.length} 个` : `${foodList.length} 种`}
+              </Text>
             </View>
             <ScrollView
               scrollY
@@ -346,7 +369,41 @@ const FoodPickerPage: React.FC = () => {
                 )
               }
             >
-              {foodList.length ? (
+              {rail === 'templates' ? (
+                mealTemplates.length ? (
+                  mealTemplates.map((template) => {
+                    const totals = mealTotals(template.entries);
+                    const grams = template.entries.reduce((sum, entry) => sum + entry.grams, 0);
+                    return (
+                      <View key={template.id} className={styles.templateRow}>
+                        <View className={styles.templateIcon}>
+                          <Text className={styles.templateIconText}>套</Text>
+                        </View>
+                        <View className={styles.templateMain}>
+                          <Text className={styles.templateName}>{template.name}</Text>
+                          <Text className={styles.templateMeta}>
+                            {template.entries.length} 种 · {grams} 克 · {Math.round(totals.kcal)} 千卡
+                          </Text>
+                        </View>
+                        <View
+                          id={`diet-template-add-${template.id}`}
+                          className={styles.foodAdd}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            useTemplate(template);
+                          }}
+                        >
+                          <Text className={styles.foodAddText}>＋</Text>
+                        </View>
+                      </View>
+                    );
+                  })
+                ) : (
+                  <View className={styles.emptyTip}>
+                    <Text className={styles.emptyText}>还没有保存的套餐</Text>
+                  </View>
+                )
+              ) : foodList.length ? (
                 visibleFoods.map((food) => {
                   const photo = listPhotoOf(food);
                   return (
@@ -388,11 +445,13 @@ const FoodPickerPage: React.FC = () => {
               ) : (
                 <View className={styles.emptyTip}>
                   <Text className={styles.emptyText}>
-                    {rail === 'custom' ? '还没有自定义食物' : '没有找到，试试「＋ 自定义」'}
+                    {rail === 'custom'
+                      ? '还没有自定义食物'
+                      : '没有找到，试试「＋ 自定义」'}
                   </Text>
                 </View>
               )}
-              {visibleCount < foodList.length ? (
+              {rail !== 'templates' && visibleCount < foodList.length ? (
                 <View
                   className={styles.loadMore}
                   onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}

@@ -195,6 +195,50 @@
   border-bottom: 1px solid $color-divider;
 }
 
+.templateRow {
+  display: flex;
+  align-items: center;
+  padding: $spacing-sm 0;
+  border-bottom: 1px solid $color-divider;
+}
+
+.templateIcon {
+  width: 88rpx;
+  height: 88rpx;
+  flex-shrink: 0;
+  margin-right: $spacing-sm;
+  border: $border-hard solid rgba(255, 107, 44, 0.32);
+  border-radius: $radius-md;
+  background: rgba(255, 107, 44, 0.1);
+  @include flex-center;
+}
+
+.templateIconText {
+  font-size: $font-size-lg;
+  font-weight: $font-weight-bold;
+  color: $color-primary;
+}
+
+.templateMain {
+  flex: 1;
+  min-width: 0;
+}
+
+.templateName {
+  display: block;
+  font-size: $font-size-md;
+  font-weight: 700;
+  color: $color-text-primary;
+  @include text-ellipsis;
+}
+
+.templateMeta {
+  display: block;
+  margin-top: 4rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
 .foodIcon {
   position: relative;
   width: 88rpx;
