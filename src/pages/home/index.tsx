@@ -135,6 +135,9 @@ const HomePage: React.FC = () => {
   const [swipePlanId, setSwipePlanId] = useState<string | null>(null);
   const [swipeOffset, setSwipeOffset] = useState(0);
   const [swipeDragging, setSwipeDragging] = useState(false);
+  const [swipeViewportWidth] = useState(
+    () => Taro.getSystemInfoSync().windowWidth || 375
+  );
   const swipeTouch = useRef<{
     planId: string;
     startX: number;
@@ -174,7 +177,6 @@ const HomePage: React.FC = () => {
   const onSwipeStart = (planId: string, event: any) => {
     const touch = event.touches?.[0];
     if (!touch) return;
-    const { windowWidth } = Taro.getSystemInfoSync();
     if (swipePlanId && swipePlanId !== planId) {
       setSwipePlanId(null);
       setSwipeOffset(0);
@@ -188,7 +190,7 @@ const HomePage: React.FC = () => {
       triggered: false,
       lastOffset: swipePlanId === planId ? -SWIPE_WIDTH : 0,
       axis: 'none',
-      rpxPerPx: 750 / (windowWidth || 375)
+      rpxPerPx: 750 / swipeViewportWidth
     };
   };
 
@@ -552,7 +554,12 @@ const HomePage: React.FC = () => {
           )}
           style={
             swipePlanId === plan.id
-              ? { transform: `translate3d(${Taro.pxTransform(swipeOffset)}, 0, 0)` }
+              ? {
+                  transform: `translate3d(${(
+                    (swipeOffset * swipeViewportWidth) /
+                    750
+                  ).toFixed(3)}px, 0, 0)`
+                }
               : undefined
           }
           onTouchStart={(event) => onSwipeStart(plan.id, event)}
