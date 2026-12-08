@@ -5,7 +5,7 @@ import dayjs from 'dayjs';
 import classnames from 'classnames';
 import type { DietEntry, DietDay, FoodCategory, FoodItem, MealKey } from '@/types';
 import { FOOD_CATEGORIES, FOOD_CATEGORY_LABELS, MEAL_LABELS } from '@/constants';
-import { PRESET_FOODS, findFood, foodIcon, foodPhoto } from '@/data/foods';
+import { PRESET_FOODS, findFood, foodIcon, foodPhoto, foodPhotoThumb } from '@/data/foods';
 import { useDietStore } from '@/store/useDietStore';
 import { useKeyboardHeight } from '@/utils/keyboard';
 import { showToast } from '@/utils/taro';
@@ -51,6 +51,10 @@ const DEFAULT_GRAMS = 100;
 /** 展示图：自定义拍照 > 预置实拍图；都没有就走图标 */
 function photoOf(food: FoodItem): string {
   return food.image || foodPhoto(food) || '';
+}
+
+function listPhotoOf(food: FoodItem): string {
+  return food.image || foodPhotoThumb(food) || '';
 }
 
 /** 自定义食物表单的初始值 */
@@ -128,7 +132,7 @@ const FoodPickerPage: React.FC = () => {
   }, [allFoods, rail, keyword]);
 
   /** 列表分批渲染：食物库变多以后一次铺开会卡，滚到底再加一批 */
-  const PAGE_SIZE = 60;
+  const PAGE_SIZE = 30;
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
@@ -335,20 +339,25 @@ const FoodPickerPage: React.FC = () => {
             >
               {foodList.length ? (
                 visibleFoods.map((food) => {
-                  const photo = photoOf(food);
+                  const photo = listPhotoOf(food);
                   return (
                     <View key={food.id} className={styles.foodRow} onClick={() => openDetail(food)}>
-                      {photo ? (
-                        <Image className={styles.foodImg} src={photo} mode="aspectFill" />
-                      ) : (
-                        <View className={styles.foodIcon}>
+                      <View className={styles.foodIcon}>
+                        <Image
+                          className={styles.foodIconImg}
+                          src={foodIcon(food)}
+                          mode="aspectFit"
+                        />
+                        {photo ? (
                           <Image
-                            className={styles.foodIconImg}
-                            src={foodIcon(food)}
-                            mode="aspectFit"
+                            className={styles.foodThumb}
+                            src={photo}
+                            mode="aspectFill"
+                            lazyLoad
+                            fadeIn
                           />
-                        </View>
-                      )}
+                        ) : null}
+                      </View>
                       <View className={styles.foodMain}>
                         <Text className={styles.foodName}>{food.name}</Text>
                         <Text className={styles.foodKcal}>

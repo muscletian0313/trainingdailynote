@@ -30,6 +30,17 @@ export default defineAppConfig({
       ]
     }
   ],
+  /** 饮食分包很小，首页和日历空闲时预下载，进入饮食页不再等分包启动。 */
+  preloadRule: {
+    'pages/home/index': {
+      network: 'all',
+      packages: ['subpackages/diet']
+    },
+    'pages/stats/index': {
+      network: 'all',
+      packages: ['subpackages/diet']
+    }
+  },
   window: {
     backgroundTextStyle: 'light',
     backgroundColor: '#101014',

@@ -5,7 +5,7 @@ import dayjs from 'dayjs';
 import classnames from 'classnames';
 import type { DietEntry, FoodItem, MealKey } from '@/types';
 import { MEAL_KEYS, MEAL_LABELS, SNACK_KEYS } from '@/constants';
-import { findFood, foodIcon, foodPhoto } from '@/data/foods';
+import { findFood, foodIcon, foodPhotoThumb } from '@/data/foods';
 import { useDietStore } from '@/store/useDietStore';
 import { dayTotals, mealTotals } from '@/utils/diet';
 import { navigateTo } from '@/utils/taro';
@@ -14,7 +14,7 @@ import styles from './index.module.scss';
 
 /** 展示图：自定义拍照 > 预置实拍图；都没有就走图标 */
 function photoOf(food: FoodItem): string {
-  return food.image || foodPhoto(food) || '';
+  return food.image || foodPhotoThumb(food) || '';
 }
 
 const FOOD_SWIPE_WIDTH = 136;
@@ -88,15 +88,22 @@ const DietEntryRow: React.FC<DietEntryRowProps> = ({
           onOpen();
         }}
       >
-        {photo ? (
-          <Image className={styles.dietRowImg} src={photo} mode="aspectFill" />
-        ) : food ? (
+        {food ? (
           <View className={styles.dietRowIcon}>
             <Image
               className={styles.dietRowIconImg}
               src={foodIcon(food)}
               mode="aspectFit"
             />
+            {photo ? (
+              <Image
+                className={styles.dietRowThumb}
+                src={photo}
+                mode="aspectFill"
+                lazyLoad
+                fadeIn
+              />
+            ) : null}
           </View>
         ) : null}
         <View className={styles.dietRowMain}>

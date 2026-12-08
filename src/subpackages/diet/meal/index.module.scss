@@ -278,23 +278,29 @@
   line-height: 1;
 }
 
-.dietRowImg,
 .dietRowIcon {
+  position: relative;
   width: 96rpx;
   height: 96rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
   border-radius: $radius-md;
   background: $color-bg-hover;
   overflow: hidden;
 }
 
-.dietRowIcon {
-  @include flex-center;
-}
-
 .dietRowIconImg {
   width: 56rpx;
   height: 56rpx;
+}
+
+.dietRowThumb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
 .dietRowMain {

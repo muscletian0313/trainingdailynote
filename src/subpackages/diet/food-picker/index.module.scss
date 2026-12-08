@@ -195,28 +195,28 @@
   border-bottom: 1px solid $color-divider;
 }
 
-.foodImg {
-  width: 88rpx;
-  height: 88rpx;
-  flex-shrink: 0;
-  margin-right: $spacing-sm;
-  border-radius: $radius-md;
-  background: $color-bg-hover;
-}
-
 .foodIcon {
+  position: relative;
   width: 88rpx;
   height: 88rpx;
   flex-shrink: 0;
   margin-right: $spacing-sm;
   border-radius: $radius-md;
   background: $color-bg-card;
+  overflow: hidden;
   @include flex-center;
 }
 
 .foodIconImg {
   width: 56rpx;
   height: 56rpx;
+}
+
+.foodThumb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
 .foodMain {
