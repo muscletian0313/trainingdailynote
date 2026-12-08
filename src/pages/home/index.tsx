@@ -5,7 +5,7 @@ import { navigateTo, redirectTo, showModal, showToast, vibrate } from '@/utils/t
 import dayjs from 'dayjs';
 import classnames from 'classnames';
 import type { MealKey, Plan, Session } from '@/types';
-import { useSessionStore, type RestTimer } from '@/store/useSessionStore';
+import { useSessionStore } from '@/store/useSessionStore';
 import { usePlanStore } from '@/store/usePlanStore';
 import { useProfileStore } from '@/store/useProfileStore';
 import { useDietStore } from '@/store/useDietStore';
@@ -49,14 +49,6 @@ const HOT_DIETS = [
   { id: 'diet-cut', name: '减脂饮食', kcal: 1600, note: '低碳 · 三餐' }
 ];
 
-interface DeletedPlanSnapshot {
-  plan: Plan;
-  index: number;
-  sessions: Session[];
-  active: Session | null;
-  restTimer: RestTimer | null;
-}
-
 const HomePage: React.FC = () => {
   const themeClass = usePageTheme();
   const sessions = useSessionStore((state) => state.sessions);
@@ -67,9 +59,7 @@ const HomePage: React.FC = () => {
   const resumeActive = useSessionStore((state) => state.resumeActive);
   const plans = usePlanStore((state) => state.plans);
   const removePlan = usePlanStore((state) => state.removePlan);
-  const restorePlan = usePlanStore((state) => state.restorePlan);
   const deleteSessionsByPlan = useSessionStore((state) => state.deleteSessionsByPlan);
-  const restoreSessionState = useSessionStore((state) => state.restoreSessionState);
   const profile = useProfileStore((state) => state.profile);
 
   /** 首页主区块：训练 / 饮食 两套内容，默认训练 */
@@ -156,14 +146,11 @@ const HomePage: React.FC = () => {
   const [deletePlanTarget, setDeletePlanTarget] = useState<Plan | null>(null);
   const [deleteSheetClosing, setDeleteSheetClosing] = useState(false);
   const [deletingPlanId, setDeletingPlanId] = useState<string | null>(null);
-  const [deletedSnapshot, setDeletedSnapshot] = useState<DeletedPlanSnapshot | null>(null);
   const deleteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
     () => () => {
       if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current);
-      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
     },
     []
   );
@@ -259,13 +246,6 @@ const HomePage: React.FC = () => {
   const confirmDeletePlan = () => {
     const plan = deletePlanTarget;
     if (!plan || deletingPlanId || deleteSheetClosing) return;
-    const snapshot: DeletedPlanSnapshot = {
-      plan,
-      index: plans.findIndex((item) => item.id === plan.id),
-      sessions,
-      active,
-      restTimer: useSessionStore.getState().restTimer
-    };
     setDeleteSheetClosing(true);
     deleteTimerRef.current = setTimeout(() => {
       setDeletePlanTarget(null);
@@ -275,31 +255,10 @@ const HomePage: React.FC = () => {
         deleteTimerRef.current = null;
         removePlan(plan.id);
         deleteSessionsByPlan(plan.id);
-        if (snapshot.active?.planId === plan.id) discardActive();
+        if (useSessionStore.getState().active?.planId === plan.id) discardActive();
         setDeletingPlanId(null);
-        setDeletedSnapshot(snapshot);
-        if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
-        undoTimerRef.current = setTimeout(() => {
-          undoTimerRef.current = null;
-          setDeletedSnapshot(null);
-        }, 5000);
       }, 240);
     }, 160);
-  };
-
-  const undoDeletePlan = () => {
-    if (!deletedSnapshot) return;
-    restorePlan(deletedSnapshot.plan, deletedSnapshot.index);
-    restoreSessionState(
-      deletedSnapshot.sessions,
-      deletedSnapshot.active,
-      deletedSnapshot.restTimer
-    );
-    setDeletedSnapshot(null);
-    if (undoTimerRef.current) {
-      clearTimeout(undoTimerRef.current);
-      undoTimerRef.current = null;
-    }
   };
   const deleteRecordCount = deletePlanTarget
     ? sessions.filter((session) => session.planId === deletePlanTarget.id).length
@@ -1037,17 +996,6 @@ const HomePage: React.FC = () => {
         </View>
       ) : null}
 
-      {deletedSnapshot ? (
-        <View className={styles.undoToast}>
-          <View className={styles.undoToastCopy}>
-            <View className={styles.undoToastDot} />
-            <Text className={styles.undoToastText}>计划已删除</Text>
-          </View>
-          <View className={styles.undoToastAction} onClick={undoDeletePlan}>
-            <Text className={styles.undoToastActionText}>撤销</Text>
-          </View>
-        </View>
-      ) : null}
     </View>
   );
 };

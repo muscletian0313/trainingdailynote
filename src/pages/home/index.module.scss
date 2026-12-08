@@ -565,59 +565,6 @@
   font-weight: 900;
 }
 
-.undoToast {
-  position: fixed;
-  right: $page-padding;
-  bottom: calc(env(safe-area-inset-bottom) + 128rpx);
-  left: $page-padding;
-  z-index: 300;
-  min-height: 92rpx;
-  padding: 0 18rpx 0 24rpx;
-  box-sizing: border-box;
-  border: 2rpx solid $color-border;
-  border-radius: 14rpx;
-  background: rgba(28, 28, 35, 0.98);
-  box-shadow: 0 16rpx 40rpx rgba(0, 0, 0, 0.34);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  animation: undo-toast-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.undoToastCopy {
-  display: flex;
-  align-items: center;
-}
-
-.undoToastDot {
-  width: 12rpx;
-  height: 12rpx;
-  margin-right: 12rpx;
-  border-radius: 50%;
-  background: $color-success;
-  box-shadow: 0 0 0 7rpx rgba(52, 211, 153, 0.08);
-}
-
-.undoToastText {
-  color: $color-text-secondary;
-  font-size: 25rpx;
-  font-weight: 700;
-}
-
-.undoToastAction {
-  height: 60rpx;
-  padding: 0 18rpx;
-  border-radius: 9rpx;
-  background: rgba(255, 107, 44, 0.13);
-  @include flex-center;
-}
-
-.undoToastActionText {
-  color: $color-primary;
-  font-size: 25rpx;
-  font-weight: 900;
-}
-
 @keyframes delete-mask-in {
   from {
     opacity: 0;
@@ -655,17 +602,6 @@
   to {
     opacity: 0;
     transform: translateY(24rpx) scale(0.99);
-  }
-}
-
-@keyframes undo-toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(18rpx);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
   }
 }
 

@@ -1,9 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView, Image } from '@tarojs/components';
 import Taro, { useRouter } from '@tarojs/taro';
 import dayjs from 'dayjs';
 import classnames from 'classnames';
-import type { FoodItem, MealKey } from '@/types';
+import type { DietEntry, FoodItem, MealKey } from '@/types';
 import { MEAL_KEYS, MEAL_LABELS, SNACK_KEYS } from '@/constants';
 import { findFood, foodIcon, foodPhoto } from '@/data/foods';
 import { useDietStore } from '@/store/useDietStore';
@@ -16,6 +16,98 @@ import styles from './index.module.scss';
 function photoOf(food: FoodItem): string {
   return food.image || foodPhoto(food) || '';
 }
+
+const FOOD_SWIPE_WIDTH = 136;
+
+interface DietEntryRowProps {
+  entry: DietEntry;
+  food?: FoodItem;
+  swipeOpen: boolean;
+  dragging: boolean;
+  offsetPx: number;
+  onOpen: () => void;
+  onRemove: () => void;
+  onSwipeStart: (entryId: string, event: any) => void;
+  onSwipeMove: (event: any) => void;
+  onSwipeEnd: () => void;
+}
+
+const DietEntryRow: React.FC<DietEntryRowProps> = ({
+  entry,
+  food,
+  swipeOpen,
+  dragging,
+  offsetPx,
+  onOpen,
+  onRemove,
+  onSwipeStart,
+  onSwipeMove,
+  onSwipeEnd
+}) => {
+  const photo = food ? photoOf(food) : '';
+
+  return (
+    <View className={styles.foodSwipeItem}>
+      <View
+        className={classnames(
+          styles.foodSwipeDelete,
+          swipeOpen && styles.foodSwipeDeleteOpen
+        )}
+        onClick={(event) => {
+          event.stopPropagation();
+          onRemove();
+        }}
+      >
+        <View className={styles.foodSwipeDeleteIcon}>
+          <View className={styles.foodSwipeDeleteLid} />
+          <View className={styles.foodSwipeDeleteBin}>
+            <View className={styles.foodSwipeDeleteLine} />
+            <View className={styles.foodSwipeDeleteLine} />
+          </View>
+        </View>
+        <Text className={styles.foodSwipeDeleteText}>删除</Text>
+      </View>
+
+      <View
+        className={classnames(
+          styles.dietRow,
+          styles.foodSwipeContent,
+          dragging && styles.foodSwipeContentDragging
+        )}
+        style={
+          swipeOpen || Math.abs(offsetPx) > 0.01
+            ? { transform: `translate3d(${offsetPx.toFixed(3)}px, 0, 0)` }
+            : undefined
+        }
+        onTouchStart={(event) => onSwipeStart(entry.id, event)}
+        onTouchMove={onSwipeMove}
+        onTouchEnd={onSwipeEnd}
+        onTouchCancel={onSwipeEnd}
+        onClick={(event) => {
+          event.stopPropagation();
+          onOpen();
+        }}
+      >
+        {photo ? (
+          <Image className={styles.dietRowImg} src={photo} mode="aspectFill" />
+        ) : food ? (
+          <View className={styles.dietRowIcon}>
+            <Image
+              className={styles.dietRowIconImg}
+              src={foodIcon(food)}
+              mode="aspectFit"
+            />
+          </View>
+        ) : null}
+        <View className={styles.dietRowMain}>
+          <Text className={styles.dietRowName}>{entry.name}</Text>
+          <Text className={styles.dietRowGrams}>{entry.grams} 克</Text>
+        </View>
+        <Text className={styles.dietRowKcal}>{Math.round(entry.kcal)} 千卡</Text>
+      </View>
+    </View>
+  );
+};
 
 /** 单餐 / 单日 共用页：mode=meal 单餐详情（默认），mode=day 单日汇总 */
 const MealPage: React.FC = () => {
@@ -42,6 +134,24 @@ const MealPage: React.FC = () => {
   /** 单日页数据 */
   const daySum = useMemo(() => dayTotals(diet), [diet]);
   const [snackOpen, setSnackOpen] = useState(true);
+  const [swipeEntryId, setSwipeEntryId] = useState<string | null>(null);
+  const [swipeOffset, setSwipeOffset] = useState(0);
+  const [swipeDragging, setSwipeDragging] = useState(false);
+  const [swipeViewportWidth] = useState(
+    () => Taro.getSystemInfoSync().windowWidth || 375
+  );
+  const swipeTouch = useRef<{
+    entryId: string;
+    startX: number;
+    startY: number;
+    base: number;
+    moved: boolean;
+    lastOffset: number;
+    axis: 'none' | 'x' | 'y';
+    rpxPerPx: number;
+  } | null>(null);
+  const suppressTapUntilRef = useRef(0);
+  const swipeOffsetPx = (swipeOffset * swipeViewportWidth) / 750;
 
   /** 圆环：单餐/单日分别算 */
   const carbKcal = (isDayMode ? daySum.carb : mealSum.carb) * 4;
@@ -83,6 +193,80 @@ const MealPage: React.FC = () => {
 
   const openMeal = (m: MealKey) => {
     navigateTo({ url: `/subpackages/diet/meal/index?date=${date}&meal=${m}` });
+  };
+
+  const closeFoodSwipe = () => {
+    setSwipeEntryId(null);
+    setSwipeOffset(0);
+    setSwipeDragging(false);
+  };
+
+  const onFoodSwipeStart = (entryId: string, event: any) => {
+    const touch = event.touches?.[0];
+    if (!touch) return;
+    if (swipeEntryId && swipeEntryId !== entryId) closeFoodSwipe();
+    swipeTouch.current = {
+      entryId,
+      startX: touch.clientX,
+      startY: touch.clientY,
+      base: swipeEntryId === entryId ? -FOOD_SWIPE_WIDTH : 0,
+      moved: false,
+      lastOffset: swipeEntryId === entryId ? -FOOD_SWIPE_WIDTH : 0,
+      axis: 'none',
+      rpxPerPx: 750 / swipeViewportWidth
+    };
+  };
+
+  const onFoodSwipeMove = (event: any) => {
+    const info = swipeTouch.current;
+    const touch = event.touches?.[0];
+    if (!info || !touch) return;
+    const dx = touch.clientX - info.startX;
+    const dy = touch.clientY - info.startY;
+    if (info.axis === 'none') {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
+      info.axis = Math.abs(dx) > Math.abs(dy) * 1.15 ? 'x' : 'y';
+    }
+    if (info.axis === 'y') return;
+    info.moved = true;
+    setSwipeDragging(true);
+    event.stopPropagation?.();
+    event.preventDefault?.();
+    const next = Math.min(
+      0,
+      Math.max(-FOOD_SWIPE_WIDTH, info.base + dx * info.rpxPerPx)
+    );
+    info.lastOffset = next;
+    setSwipeEntryId(info.entryId);
+    setSwipeOffset(next);
+  };
+
+  const onFoodSwipeEnd = () => {
+    const info = swipeTouch.current;
+    swipeTouch.current = null;
+    setSwipeDragging(false);
+    if (!info || !info.moved || info.axis !== 'x') return;
+    suppressTapUntilRef.current = Date.now() + 360;
+    if (info.lastOffset <= -FOOD_SWIPE_WIDTH / 2) {
+      setSwipeEntryId(info.entryId);
+      setSwipeOffset(-FOOD_SWIPE_WIDTH);
+    } else {
+      closeFoodSwipe();
+    }
+  };
+
+  const openFoodEntry = (action: () => void) => {
+    if (Date.now() < suppressTapUntilRef.current) return;
+    if (swipeEntryId) {
+      closeFoodSwipe();
+      return;
+    }
+    action();
+  };
+
+  const removeFoodEntry = (mealKey: MealKey, entryId: string) => {
+    closeFoodSwipe();
+    removeEntry(date, mealKey, entryId);
   };
 
   const title = isDayMode ? `${dateLabel}饮食` : `${dateLabel} ${MEAL_LABELS[meal]}`;
@@ -139,26 +323,20 @@ const MealPage: React.FC = () => {
                   {entries.length ? (
                     entries.map((entry) => {
                       const food = findFood(entry.foodId, customFoods);
-                      const photo = food ? photoOf(food) : '';
                       return (
-                        <View key={entry.id} className={styles.dietRow}>
-                          {photo ? (
-                            <Image className={styles.dietRowImg} src={photo} mode="aspectFill" />
-                          ) : food ? (
-                            <View className={styles.dietRowIcon}>
-                              <Image
-                                className={styles.dietRowIconImg}
-                                src={foodIcon(food)}
-                                mode="aspectFit"
-                              />
-                            </View>
-                          ) : null}
-                          <View className={styles.dietRowMain}>
-                            <Text className={styles.dietRowName}>{entry.name}</Text>
-                            <Text className={styles.dietRowGrams}>{entry.grams} 克</Text>
-                          </View>
-                          <Text className={styles.dietRowKcal}>{Math.round(entry.kcal)} 千卡</Text>
-                        </View>
+                        <DietEntryRow
+                          key={entry.id}
+                          entry={entry}
+                          food={food}
+                          swipeOpen={swipeEntryId === entry.id}
+                          dragging={swipeEntryId === entry.id && swipeDragging}
+                          offsetPx={swipeEntryId === entry.id ? swipeOffsetPx : 0}
+                          onOpen={() => openFoodEntry(() => openMeal(m))}
+                          onRemove={() => removeFoodEntry(m, entry.id)}
+                          onSwipeStart={onFoodSwipeStart}
+                          onSwipeMove={onFoodSwipeMove}
+                          onSwipeEnd={onFoodSwipeEnd}
+                        />
                       );
                     })
                   ) : (
@@ -216,32 +394,20 @@ const MealPage: React.FC = () => {
                       {entries.length
                         ? entries.map((entry) => {
                             const food = findFood(entry.foodId ?? '', customFoods);
-                            const photo = food ? photoOf(food) : '';
                             return (
-                              <View key={entry.id} className={styles.dietRow}>
-                                {photo ? (
-                                  <Image
-                                    className={styles.dietRowImg}
-                                    src={photo}
-                                    mode="aspectFill"
-                                  />
-                                ) : food ? (
-                                  <View className={styles.dietRowIcon}>
-                                    <Image
-                                      className={styles.dietRowIconImg}
-                                      src={foodIcon(food)}
-                                      mode="aspectFit"
-                                    />
-                                  </View>
-                                ) : null}
-                                <View className={styles.dietRowMain}>
-                                  <Text className={styles.dietRowName}>{entry.name}</Text>
-                                  <Text className={styles.dietRowGrams}>{entry.grams} 克</Text>
-                                </View>
-                                <Text className={styles.dietRowKcal}>
-                                  {Math.round(entry.kcal)} 千卡
-                                </Text>
-                              </View>
+                              <DietEntryRow
+                                key={entry.id}
+                                entry={entry}
+                                food={food}
+                                swipeOpen={swipeEntryId === entry.id}
+                                dragging={swipeEntryId === entry.id && swipeDragging}
+                                offsetPx={swipeEntryId === entry.id ? swipeOffsetPx : 0}
+                                onOpen={() => openFoodEntry(() => openMeal(m))}
+                                onRemove={() => removeFoodEntry(m, entry.id)}
+                                onSwipeStart={onFoodSwipeStart}
+                                onSwipeMove={onFoodSwipeMove}
+                                onSwipeEnd={onFoodSwipeEnd}
+                              />
                             );
                           })
                         : null}
@@ -261,43 +427,26 @@ const MealPage: React.FC = () => {
             {mealEntries.length ? (
               mealEntries.map((entry) => {
                 const food = findFood(entry.foodId, customFoods);
-                const photo = food ? photoOf(food) : '';
                 return (
-                  <View
+                  <DietEntryRow
                     key={entry.id}
-                    className={styles.dietRow}
-                    onClick={() =>
-                      navigateTo({
-                        url: `/subpackages/diet/food-picker/index?date=${date}&meal=${meal}&entryId=${entry.id}&foodId=${entry.foodId ?? ''}&grams=${entry.grams}`
-                      })
+                    entry={entry}
+                    food={food}
+                    swipeOpen={swipeEntryId === entry.id}
+                    dragging={swipeEntryId === entry.id && swipeDragging}
+                    offsetPx={swipeEntryId === entry.id ? swipeOffsetPx : 0}
+                    onOpen={() =>
+                      openFoodEntry(() =>
+                        navigateTo({
+                          url: `/subpackages/diet/food-picker/index?date=${date}&meal=${meal}&entryId=${entry.id}&foodId=${entry.foodId ?? ''}&grams=${entry.grams}`
+                        })
+                      )
                     }
-                  >
-                    {photo ? (
-                      <Image className={styles.dietRowImg} src={photo} mode="aspectFill" />
-                    ) : food ? (
-                      <View className={styles.dietRowIcon}>
-                        <Image
-                          className={styles.dietRowIconImg}
-                          src={foodIcon(food)}
-                          mode="aspectFit"
-                        />
-                      </View>
-                    ) : null}
-                    <View className={styles.dietRowMain}>
-                      <Text className={styles.dietRowName}>{entry.name}</Text>
-                      <Text className={styles.dietRowGrams}>{entry.grams} 克</Text>
-                    </View>
-                    <Text className={styles.dietRowKcal}>{Math.round(entry.kcal)} 千卡</Text>
-                    <Text
-                      className={styles.dietRowRemove}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        removeEntry(date, meal, entry.id);
-                      }}
-                    >
-                      ✕
-                    </Text>
-                  </View>
+                    onRemove={() => removeFoodEntry(meal, entry.id)}
+                    onSwipeStart={onFoodSwipeStart}
+                    onSwipeMove={onFoodSwipeMove}
+                    onSwipeEnd={onFoodSwipeEnd}
+                  />
                 );
               })
             ) : (
