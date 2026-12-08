@@ -78,22 +78,6 @@
   color: $color-text-primary;
 }
 
-.close {
-  width: 52rpx;
-  height: 52rpx;
-  flex-shrink: 0;
-  border: $border-hard solid $color-divider;
-  border-radius: 50%;
-  background: $color-bg-hover;
-  @include flex-center;
-}
-
-.closeText {
-  font-size: 25rpx;
-  line-height: 1;
-  color: $color-text-secondary;
-}
-
 .exercise {
   display: flex;
   align-items: center;

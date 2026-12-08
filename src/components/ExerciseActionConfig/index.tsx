@@ -14,6 +14,7 @@ import {
   variantOptionsOf
 } from '@/data/exerciseVariants';
 import MuscleTag from '@/components/MuscleTag';
+import CloseButton from '@/components/CloseButton';
 import { withAlpha } from '@/utils/format';
 import styles from './index.module.scss';
 
@@ -124,9 +125,7 @@ const ExerciseActionConfig: React.FC<ExerciseActionConfigProps> = ({
             <Text className={styles.kicker}>ACTION CONFIG</Text>
             <Text className={styles.title}>配置练法</Text>
           </View>
-          <View className={styles.close} onClick={onClose}>
-            <Text className={styles.closeText}>✕</Text>
-          </View>
+          <CloseButton onClick={onClose} />
         </View>
 
         <View className={styles.exercise}>

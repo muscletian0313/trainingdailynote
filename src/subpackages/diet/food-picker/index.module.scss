@@ -379,15 +379,9 @@
   color: $color-text-tertiary;
 }
 
-.detailClose {
-  flex-shrink: 0;
+.detailCloseSlot {
   align-self: flex-start;
-  width: 48rpx;
-  height: 48rpx;
-  line-height: 48rpx;
-  text-align: center;
-  font-size: $font-size-xs;
-  color: $color-text-tertiary;
+  margin-left: 8rpx;
 }
 
 .nutrientGrid {
@@ -495,9 +489,14 @@
 .detailActions {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: $spacing-md;
+  justify-content: space-between;
   margin-top: $spacing-lg;
+}
+
+.detailActionGroup {
+  display: flex;
+  align-items: center;
+  gap: $spacing-md;
 }
 
 .detailCancel {

@@ -350,20 +350,8 @@
   color: $color-text-tertiary;
 }
 
-.prFilterClose {
-  flex-shrink: 0;
-  width: 56rpx;
-  height: 56rpx;
+.prFilterCloseSlot {
   margin-left: $spacing-md;
-  border-radius: $radius-round;
-  background: $color-bg-hover;
-  @include flex-center;
-}
-
-.prFilterCloseText {
-  font-size: $font-size-sm;
-  line-height: 1;
-  color: $color-text-secondary;
 }
 
 .prFilterChips {

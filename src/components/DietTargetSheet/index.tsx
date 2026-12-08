@@ -3,6 +3,7 @@ import { View, Text, Input } from '@tarojs/components';
 import { useDietStore } from '@/store/useDietStore';
 import { FIBER_TARGET, SODIUM_TARGET, macrosKcal, type DietMacros } from '@/utils/diet';
 import { showToast } from '@/utils/taro';
+import CloseButton from '@/components/CloseButton';
 import styles from './index.module.scss';
 
 interface DietTargetSheetProps {
@@ -87,9 +88,7 @@ const DietTargetSheet: React.FC<DietTargetSheetProps> = ({
     <View className={styles.overlay} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       <View className={styles.head}>
         <Text className={styles.title}>每日营养目标</Text>
-        <Text className={styles.close} onClick={onClose}>
-          ✕
-        </Text>
+        <CloseButton onClick={onClose} />
       </View>
       <Text className={styles.hint}>填碳水、蛋白质、脂肪，热量按 4 / 4 / 9 自动算</Text>
 

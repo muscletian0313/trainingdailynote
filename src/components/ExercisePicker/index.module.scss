@@ -103,25 +103,6 @@
   color: $color-primary;
 }
 
-.close {
-  width: 52rpx;
-  height: 52rpx;
-  border: $border-hard solid $color-divider;
-  border-radius: 50%;
-  background: $color-bg-hover;
-  @include flex-center;
-
-  &:active {
-    background: $color-border;
-  }
-}
-
-.closeText {
-  font-size: 25rpx;
-  line-height: 1;
-  color: $color-text-secondary;
-}
-
 .searchWrap {
   flex-shrink: 0;
   padding: 0 20rpx 12rpx;

@@ -11,6 +11,7 @@ import { useKeyboardHeight } from '@/utils/keyboard';
 import { showToast } from '@/utils/taro';
 import { scanBarcode, fetchFoodByBarcode, readBarcodeCache, saveBarcodeFood } from '@/utils/barcode';
 import { usePageTheme } from '@/hooks/usePageTheme';
+import CloseButton from '@/components/CloseButton';
 import styles from './index.module.scss';
 
 /** 食物分类侧栏 key */
@@ -84,6 +85,7 @@ const FoodPickerPage: React.FC = () => {
   const days = useDietStore((state) => state.days);
   const addEntry = useDietStore((state) => state.addEntry);
   const updateEntry = useDietStore((state) => state.updateEntry);
+  const removeEntry = useDietStore((state) => state.removeEntry);
   const copyYesterday = useDietStore((state) => state.copyYesterday);
   const addCustomFood = useDietStore((state) => state.addCustomFood);
   const keyboardHeight = useKeyboardHeight();
@@ -167,6 +169,13 @@ const FoodPickerPage: React.FC = () => {
     } else {
       addEntry(date, meal, entry);
     }
+    setDetail(null);
+    setEditEntryId(null);
+  };
+
+  const deleteDetailEntry = () => {
+    if (!editEntryId) return;
+    removeEntry(date, meal, editEntryId);
     setDetail(null);
     setEditEntryId(null);
   };
@@ -434,9 +443,10 @@ const FoodPickerPage: React.FC = () => {
                   {Math.round(detailNutrition.kcal)} 千卡 · {grams || 0} 克
                 </Text>
               </View>
-              <Text className={styles.detailClose} onClick={() => setDetail(null)}>
-                ✕
-              </Text>
+              <CloseButton
+                className={styles.detailCloseSlot}
+                onClick={() => setDetail(null)}
+              />
             </View>
 
             <View className={styles.nutrientGrid}>
@@ -492,11 +502,20 @@ const FoodPickerPage: React.FC = () => {
             </View>
 
             <View className={styles.detailActions}>
-              <Text className={styles.detailCancel} onClick={() => setDetail(null)}>
-                取消
-              </Text>
-              <View className={styles.detailSave} onClick={confirmAdd}>
-                <Text className={styles.detailSaveText}>保存</Text>
+              {editEntryId ? (
+                <Text className={styles.detailCancel} onClick={deleteDetailEntry}>
+                  删除
+                </Text>
+              ) : (
+                <View />
+              )}
+              <View className={styles.detailActionGroup}>
+                <Text className={styles.detailCancel} onClick={() => setDetail(null)}>
+                  取消
+                </Text>
+                <View className={styles.detailSave} onClick={confirmAdd}>
+                  <Text className={styles.detailSaveText}>保存</Text>
+                </View>
               </View>
             </View>
           </View>

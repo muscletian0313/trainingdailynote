@@ -19,6 +19,7 @@ import TrainingCalendar from '@/components/TrainingCalendar';
 import BodyDataView from '@/components/BodyDataView';
 import PrTrendChart from '@/components/PrTrendChart';
 import DietTargetSheet from '@/components/DietTargetSheet';
+import CloseButton from '@/components/CloseButton';
 import ScrollLock from '@/components/ScrollLock';
 import { findFood, foodIcon, foodPhotoThumb } from '@/data/foods';
 import {
@@ -790,9 +791,10 @@ const StatsPage: React.FC = () => {
                   已选 {prDraftIds.length} / {prs.length} 个动作
                 </Text>
               </View>
-              <View className={styles.prFilterClose} onClick={() => setPrFilterOpen(false)}>
-                <Text className={styles.prFilterCloseText}>✕</Text>
-              </View>
+              <CloseButton
+                className={styles.prFilterCloseSlot}
+                onClick={() => setPrFilterOpen(false)}
+              />
             </View>
 
             <View className={styles.prFilterChips}>

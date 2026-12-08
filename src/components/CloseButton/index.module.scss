@@ -1,0 +1,22 @@
+@use '@/styles/variables.scss' as *;
+
+.close {
+  width: 56rpx;
+  height: 56rpx;
+  flex-shrink: 0;
+  border: $border-hard solid $color-divider;
+  border-radius: 50%;
+  background: $color-bg-hover;
+  @include flex-center;
+
+  &:active {
+    background: $color-border;
+  }
+}
+
+.closeText {
+  font-size: 26rpx;
+  font-weight: 600;
+  line-height: 1;
+  color: $color-text-secondary;
+}

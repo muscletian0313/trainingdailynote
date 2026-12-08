@@ -20,6 +20,7 @@ import {
 } from '@/data/exerciseVariants';
 import MuscleTag from '@/components/MuscleTag';
 import ExerciseActionConfig from '@/components/ExerciseActionConfig';
+import CloseButton from '@/components/CloseButton';
 import { withAlpha } from '@/utils/format';
 import styles from './index.module.scss';
 
@@ -468,9 +469,7 @@ const ExercisePicker: React.FC<ExercisePickerProps> = ({
             {!single && picked.length ? (
               <Text className={styles.pickedCount}>{picked.length} 已选</Text>
             ) : null}
-            <View className={styles.close} onClick={onClose}>
-              <Text className={styles.closeText}>✕</Text>
-            </View>
+            <CloseButton onClick={onClose} />
           </View>
         </View>
 
