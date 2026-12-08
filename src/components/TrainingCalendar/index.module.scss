@@ -271,17 +271,19 @@
   margin-top: 4rpx;
 }
 
-/* 饮食：日期下面只显示「还可以吃」的热量数字 */
+/* 饮食：日期下面显示热量亏空 / 盈余 */
 .dietKcal {
   font-size: 20rpx;
   line-height: 1;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: $color-primary;
 }
 
-/* 吃超了：负数用红色 */
-.dietKcalOver {
+.dietKcalDeficit {
+  color: $color-success;
+}
+
+.dietKcalSurplus {
   color: $color-error;
 }
 

@@ -29,7 +29,14 @@ import {
 import { motivationOfDay, MEAL_KEYS, MEAL_LABELS, SNACK_KEYS } from '@/constants';
 import MuscleTag from '@/components/MuscleTag';
 import { formatClock, formatTimer, formatVolume, isDateToday, weekdayLabel } from '@/utils/format';
-import { dayTotals, mealTotals, resolveDietTarget } from '@/utils/diet';
+import {
+  DEFAULT_DAILY_ACTIVITY,
+  baseExpenseOf,
+  dayTotals,
+  energyBalanceOf,
+  mealTotals,
+  resolveDietTarget
+} from '@/utils/diet';
 import { muscleImageOf } from '@/utils/muscleImage';
 import { cloudFile } from '@/utils/cloudAsset';
 import { usePageTheme } from '@/hooks/usePageTheme';
@@ -72,6 +79,14 @@ const HomePage: React.FC = () => {
     () => resolveDietTarget(profile, dietCustomTarget),
     [profile, dietCustomTarget]
   );
+  const baseExpense = useMemo(
+    () =>
+      baseExpenseOf(
+        profile,
+        dietCustomTarget?.dailyActivity ?? DEFAULT_DAILY_ACTIVITY
+      ),
+    [profile, dietCustomTarget?.dailyActivity]
+  );
   const todayKey = dayjs().format('YYYY-MM-DD');
   const todayDiet = dietDays[todayKey];
   const todayTotals = useMemo(() => dayTotals(todayDiet), [todayDiet]);
@@ -84,11 +99,14 @@ const HomePage: React.FC = () => {
       }, 0),
     [sessions, todayKey, profile.weight, profile.gender]
   );
-  /** 热量额度 = 目标 + 运动消耗 */
-  const kcalBudget = dietTarget.kcal + todayBurn;
-  const remainKcal = Math.max(0, Math.round(kcalBudget - todayTotals.kcal));
+  /** 净热量 = 饮食摄入 - 运动消耗 - 基础消耗；负数亏空，正数盈余 */
+  const energyBalance = energyBalanceOf(todayTotals.kcal, todayBurn, baseExpense);
+  const energySurplus = energyBalance > 0;
+  const energyColor = energySurplus ? '#f87171' : '#34d399';
+  const energyAbs = Math.abs(energyBalance);
+  const energyText = energyBalance > 0 ? `+${energyBalance}` : String(energyBalance);
   const dietPercent =
-    kcalBudget > 0 ? Math.min(100, Math.max(0, (todayTotals.kcal / kcalBudget) * 100)) : 0;
+    baseExpense > 0 ? Math.min(100, (energyAbs / baseExpense) * 100) : 0;
   /** 圆环用左右两个半圆拼出来，和日历饮食卡同一套写法 */
   const dietRightDeg = 180 - (Math.min(dietPercent, 50) / 50) * 180;
   const dietLeftDeg = 180 - (Math.max(0, dietPercent - 50) / 50) * 180;
@@ -856,19 +874,29 @@ const HomePage: React.FC = () => {
                 <View className={classnames(styles.dietRingHalf, styles.dietRingHalfRight)}>
                   <View
                     className={styles.dietRingFillRight}
-                    style={{ transform: `rotate(${dietRightDeg}deg)` }}
+                    style={{
+                      transform: `rotate(${dietRightDeg}deg)`,
+                      backgroundColor: energyColor
+                    }}
                   />
                 </View>
                 <View className={classnames(styles.dietRingHalf, styles.dietRingHalfLeft)}>
                   <View
                     className={styles.dietRingFillLeft}
-                    style={{ transform: `rotate(${dietLeftDeg}deg)` }}
+                    style={{
+                      transform: `rotate(${dietLeftDeg}deg)`,
+                      backgroundColor: energyColor
+                    }}
                   />
                 </View>
                 <View className={styles.dietRingHole}>
-                  <Text className={styles.dietRingLabel}>还可以吃</Text>
-                  <Text className={styles.dietRingValue}>{remainKcal}</Text>
-                  <Text className={styles.dietRingSub}>目标 {dietTarget.kcal} kcal</Text>
+                  <Text className={styles.dietRingLabel} style={{ color: energyColor }}>
+                    {energySurplus ? '热量盈余' : '热量亏空'}
+                  </Text>
+                  <Text className={styles.dietRingValue} style={{ color: energyColor }}>
+                    {energyText}
+                  </Text>
+                  <Text className={styles.dietRingSub}>基础消耗 {baseExpense} kcal</Text>
                 </View>
               </View>
 

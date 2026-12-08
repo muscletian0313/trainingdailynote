@@ -9,7 +9,7 @@ import { usePlanStore } from '@/store/usePlanStore';
 import { useBodyStore } from '@/store/useBodyStore';
 import { useProfileStore } from '@/store/useProfileStore';
 import { groupSessionsByDate, sessionEffectiveCalories } from '@/utils/workout';
-import { hasDiet, dayTotals, type DietTotals } from '@/utils/diet';
+import { hasDiet, dayTotals, energyBalanceOf } from '@/utils/diet';
 import styles from './index.module.scss';
 
 const WEEK_LABELS = ['一', '二', '三', '四', '五', '六', '日'];
@@ -125,7 +125,8 @@ interface TrainingCalendarProps {
   onPickDate: (date: string) => void;
   /** 饮食记录（按日期存）与每日目标 */
   dietDays: Record<string, DietDay>;
-  dietTarget: DietTotals;
+  /** 当日基础消耗，用于计算亏空/盈余 */
+  dietBaseExpense: number;
   /** 点某一天：打开当天的饮食记录 */
   onPickDietDate: (date: string) => void;
   /** 体重维度记录（按日期存） */
@@ -140,7 +141,7 @@ const TrainingCalendar: React.FC<TrainingCalendarProps> = ({
   onTabChange,
   onPickDate,
   dietDays,
-  dietTarget,
+  dietBaseExpense,
   onPickDietDate,
   bodyRecords = [],
   onPickBodyDate
@@ -437,9 +438,13 @@ const TrainingCalendar: React.FC<TrainingCalendarProps> = ({
           const hasTraining = daySessions.length > 0;
           const dietDay = dietDays[dateKey];
           const dietRecorded = tab === 'diet' && hasDiet(dietDay);
-          /** 当天「还可以吃」：目标 + 运动消耗 - 已摄入；超了就是负数 */
-          const dietRemain = dietRecorded
-            ? Math.round(dietTarget.kcal + (burnByDate[dateKey] ?? 0) - dayTotals(dietDay).kcal)
+          /** 正数盈余，负数亏空 */
+          const dietBalance = dietRecorded
+            ? energyBalanceOf(
+                dayTotals(dietDay).kcal,
+                burnByDate[dateKey] ?? 0,
+                dietBaseExpense
+              )
             : 0;
           const bodyRecord = bodyRecords.find((b) => b.date === dateKey);
           const bodyRecorded = tab === 'body' && !!bodyRecord;
@@ -473,7 +478,7 @@ const TrainingCalendar: React.FC<TrainingCalendarProps> = ({
                 compact && styles.cellCompact,
                 hidden && styles.cellHidden
               )}
-              // 整个格子都能点：日期数字、下面的部位标记 / 还可以吃 / 体重数字都算
+              // 整个格子都能点：日期数字、下面的部位标记 / 热量盈亏 / 体重数字都算
               onClick={() => {
                 if (tab === 'training') {
                   onPickDate(dateKey);
@@ -510,9 +515,14 @@ const TrainingCalendar: React.FC<TrainingCalendarProps> = ({
                 <View className={styles.dietMarks}>
                   {dietRecorded ? (
                     <Text
-                      className={classnames(styles.dietKcal, dietRemain < 0 && styles.dietKcalOver)}
+                      className={classnames(
+                        styles.dietKcal,
+                        dietBalance < 0
+                          ? styles.dietKcalDeficit
+                          : styles.dietKcalSurplus
+                      )}
                     >
-                      {dietRemain}
+                      {dietBalance > 0 ? `+${dietBalance}` : dietBalance}
                     </Text>
                   ) : null}
                 </View>

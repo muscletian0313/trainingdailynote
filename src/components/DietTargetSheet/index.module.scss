@@ -44,6 +44,76 @@
   color: $color-text-tertiary;
 }
 
+.scrollBody {
+  flex: 1;
+  min-height: 0;
+  padding-bottom: $spacing-md;
+}
+
+.metaCard {
+  margin-top: $spacing-md;
+  padding: $spacing-md;
+  border: 1px solid $color-divider;
+  border-radius: $radius-md;
+  background: $color-bg-card;
+}
+
+.metaGrid {
+  display: flex;
+  gap: $spacing-md;
+}
+
+.metaField {
+  flex: 1;
+  min-width: 0;
+}
+
+.metaLabel {
+  display: block;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.metaBox {
+  display: flex;
+  align-items: center;
+  height: 72rpx;
+  margin-top: 8rpx;
+  padding: 0 $spacing-sm;
+  border-radius: $radius-sm;
+  background: $color-bg-hover;
+}
+
+.metaInput {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.metaUnit {
+  margin-left: 6rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.profileLine {
+  display: block;
+  margin-top: $spacing-sm;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+}
+
+.activityHint {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 20rpx;
+  line-height: 1.5;
+  color: $color-text-tertiary;
+}
+
 /* 全屏有空间，三个输入竖排更方便填 */
 .fields {
   display: flex;
@@ -110,6 +180,29 @@
 
 .summaryUnit {
   font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.formulaCard {
+  margin-top: $spacing-sm;
+  padding: $spacing-sm $spacing-md;
+  border: 1px solid rgba(255, 107, 44, 0.22);
+  border-radius: $radius-md;
+  background: rgba(255, 107, 44, 0.06);
+}
+
+.formulaTitle {
+  display: block;
+  font-size: $font-size-xs;
+  font-weight: $font-weight-semibold;
+  color: $color-primary;
+}
+
+.formulaText {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  line-height: 1.5;
   color: $color-text-tertiary;
 }
 

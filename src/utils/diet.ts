@@ -15,6 +15,37 @@ export interface DietMacros {
   carb: number;
   protein: number;
   fat: number;
+  /** 日常非训练活动消耗（kcal），建议 100~300 */
+  dailyActivity?: number;
+}
+
+export const DEFAULT_DAILY_ACTIVITY = 200;
+
+/** Mifflin-St Jeor 基础代谢（kcal/天）。 */
+export function basalMetabolismOf(profile: UserProfile): number {
+  const weight = profile.weight && profile.weight > 0 ? profile.weight : 70;
+  const height = profile.height && profile.height > 0 ? profile.height : 170;
+  const age = profile.age && profile.age > 0 ? profile.age : 25;
+  const genderOffset = profile.gender === 'female' ? -161 : 5;
+  return Math.round(10 * weight + 6.25 * height - 5 * age + genderOffset);
+}
+
+/** 基础消耗 = 基础代谢 + 日常活动消耗。 */
+export function baseExpenseOf(profile: UserProfile, dailyActivity?: number): number {
+  const activity = Math.min(
+    300,
+    Math.max(100, Math.round(dailyActivity ?? DEFAULT_DAILY_ACTIVITY))
+  );
+  return basalMetabolismOf(profile) + activity;
+}
+
+/** 正数为热量盈余，负数为热量亏空。 */
+export function energyBalanceOf(
+  intakeKcal: number,
+  exerciseKcal: number,
+  baseExpenseKcal: number
+): number {
+  return Math.round(intakeKcal - exerciseKcal - baseExpenseKcal);
 }
 
 const EMPTY_TOTALS: DietTotals = { kcal: 0, protein: 0, carb: 0, fat: 0, fiber: 0, sodium: 0 };

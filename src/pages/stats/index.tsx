@@ -23,7 +23,10 @@ import CloseButton from '@/components/CloseButton';
 import ScrollLock from '@/components/ScrollLock';
 import { findFood, foodIcon, foodPhotoThumb } from '@/data/foods';
 import {
+  DEFAULT_DAILY_ACTIVITY,
+  baseExpenseOf,
   dayTotals,
+  energyBalanceOf,
   mealTotals,
   resolveDietTarget
 } from '@/utils/diet';
@@ -127,6 +130,10 @@ const StatsPage: React.FC = () => {
     () => resolveDietTarget(profile, customTarget),
     [profile, customTarget]
   );
+  const baseExpense = useMemo(
+    () => baseExpenseOf(profile, customTarget?.dailyActivity ?? DEFAULT_DAILY_ACTIVITY),
+    [profile, customTarget?.dailyActivity]
+  );
   const todayKey = dayjs().format('YYYY-MM-DD');
   /** 选中日期运动消耗：填了实际值用它，没填用系统预估顶上 */
   const todayBurn = useMemo(
@@ -139,16 +146,17 @@ const StatsPage: React.FC = () => {
   );
   const todayDiet = dietDays[todayKey];
   const todayTotals = useMemo(() => dayTotals(todayDiet), [todayDiet]);
-  /** 选中日期热量额度 = 目标 + 运动消耗 */
-  const kcalBudget = dietTarget.kcal + todayBurn;
-  /** 圆环：选中日期已吃占额度的比例 */
+  /** 净热量 = 饮食摄入 - 运动消耗 - 基础消耗；负数亏空，正数盈余 */
+  const energyBalance = energyBalanceOf(todayTotals.kcal, todayBurn, baseExpense);
+  const energySurplus = energyBalance > 0;
+  const energyColor = energySurplus ? '#f87171' : '#34d399';
+  const energyAbs = Math.abs(energyBalance);
+  const energyText = energyBalance > 0 ? `+${energyBalance}` : String(energyBalance);
   const ringPercent =
-    kcalBudget > 0 ? Math.min(100, Math.max(0, (todayTotals.kcal / kcalBudget) * 100)) : 0;
+    baseExpense > 0 ? Math.min(100, (energyAbs / baseExpense) * 100) : 0;
   /** 左右半圆各自的旋转角度（0% → 180° 藏起来，50% → 0° 全露出来） */
   const ringRightDeg = 180 - (Math.min(ringPercent, 50) / 50) * 180;
   const ringLeftDeg = 180 - (Math.max(0, ringPercent - 50) / 50) * 180;
-  /** 还可以吃 = 目标 + 运动消耗 - 已摄入 */
-  const remainKcal = Math.max(0, Math.round(kcalBudget - todayTotals.kcal));
   /** 五项营养：实际吃了多少 / 目标多少（纤维、钠也带进度条） */
   const macroItems = [
     {
@@ -345,7 +353,7 @@ const StatsPage: React.FC = () => {
           onTabChange={setCalendarTab}
           onPickDate={openDatePlans}
           dietDays={dietDays}
-          dietTarget={dietTarget}
+          dietBaseExpense={baseExpense}
           onPickDietDate={openDietDay}
           bodyRecords={bodyRecords}
           onPickBodyDate={openBodyDay}
@@ -373,19 +381,29 @@ const StatsPage: React.FC = () => {
                   <View className={classnames(styles.ringHalf, styles.ringHalfRight)}>
                     <View
                       className={styles.ringFillRight}
-                      style={{ transform: `rotate(${ringRightDeg}deg)` }}
+                      style={{
+                        transform: `rotate(${ringRightDeg}deg)`,
+                        backgroundColor: energyColor
+                      }}
                     />
                   </View>
                   <View className={classnames(styles.ringHalf, styles.ringHalfLeft)}>
                     <View
                       className={styles.ringFillLeft}
-                      style={{ transform: `rotate(${ringLeftDeg}deg)` }}
+                      style={{
+                        transform: `rotate(${ringLeftDeg}deg)`,
+                        backgroundColor: energyColor
+                      }}
                     />
                   </View>
                   <View className={styles.ringHole}>
-                    <Text className={styles.ringLabel}>还可以吃</Text>
-                    <Text className={styles.ringValue}>{remainKcal}</Text>
-                    <Text className={styles.ringSub}>目标 {dietTarget.kcal} kcal</Text>
+                    <Text className={styles.ringLabel} style={{ color: energyColor }}>
+                      {energySurplus ? '热量盈余' : '热量亏空'}
+                    </Text>
+                    <Text className={styles.ringValue} style={{ color: energyColor }}>
+                      {energyText}
+                    </Text>
+                    <Text className={styles.ringSub}>基础消耗 {baseExpense} kcal</Text>
                   </View>
                 </View>
 
@@ -910,6 +928,7 @@ const StatsPage: React.FC = () => {
         carb={dietTarget.carb}
         protein={dietTarget.protein}
         fat={dietTarget.fat}
+        dailyActivity={customTarget?.dailyActivity ?? DEFAULT_DAILY_ACTIVITY}
         onClose={() => setTargetOpen(false)}
       />
     </View>

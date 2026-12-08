@@ -16,7 +16,8 @@ export const DEFAULT_PROFILE: UserProfile = {
   noteEnabled: true,
   feelNotePromptEnabled: true,
   setFeedbackDetailsOpen: true,
-  historyPlanPromptEnabled: true
+  historyPlanPromptEnabled: true,
+  height: 170
 };
 
 /**

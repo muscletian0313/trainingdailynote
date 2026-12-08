@@ -296,6 +296,8 @@ export interface UserProfile {
   age?: number;
   /** 体重（kg） */
   weight?: number;
+  /** 身高（cm），用于 Mifflin-St Jeor 基础代谢估算 */
+  height?: number;
   /** 训练经验：新手 / 老手 / 大神 */
   experience?: TrainingLevel;
   /** 训练年限（年） */

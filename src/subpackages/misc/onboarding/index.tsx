@@ -11,7 +11,7 @@ import { usePageTheme } from '@/hooks/usePageTheme';
 import styles from './index.module.scss';
 
 /** 问卷总题数 */
-const TOTAL = 6;
+const TOTAL = 7;
 
 const GENDERS: { key: Gender; label: string }[] = [
   { key: 'male', label: '男' },
@@ -26,6 +26,7 @@ const LEVELS: { key: TrainingLevel; title: string; desc: string }[] = [
 
 const AGE_LABELS = Array.from({ length: 101 }, (_, index) => String(index));
 const WEIGHT_LABELS = Array.from({ length: 201 }, (_, index) => String(index));
+const HEIGHT_LABELS = Array.from({ length: 141 }, (_, index) => String(index + 100));
 const FREQUENCY_LABELS = Array.from({ length: 51 }, (_, index) => String(index));
 /** 训练年限：年 0~100、月 0~12，两列各选各的 */
 const YEAR_OPTIONS = Array.from({ length: 101 }, (_, index) => String(index));
@@ -159,6 +160,7 @@ const OnboardingPage: React.FC = () => {
   const [gender, setGender] = useState<Gender | null>(null);
   const [age, setAge] = useState(25);
   const [weight, setWeight] = useState(70);
+  const [height, setHeight] = useState(170);
   const [experience, setExperience] = useState<TrainingLevel | null>(null);
   /** 训练年限：年 0~100、月 0~12，默认都是 0 */
   const [trainYears, setTrainYears] = useState(0);
@@ -178,7 +180,7 @@ const OnboardingPage: React.FC = () => {
    */
   const unansweredHint = (): string | null => {
     if (step === 0 && !gender) return '请先选择性别';
-    if (step === 3 && !experience) return '请选择训练经验';
+    if (step === 4 && !experience) return '请选择训练经验';
     return null;
   };
 
@@ -222,6 +224,10 @@ const OnboardingPage: React.FC = () => {
     setWeight(value);
   };
 
+  const pickHeight = (index: number) => {
+    setHeight(index + 100);
+  };
+
   const pickYears = (value: number) => {
     setTrainYears(value);
   };
@@ -243,6 +249,7 @@ const OnboardingPage: React.FC = () => {
       gender: pickedGender,
       age,
       weight,
+      height,
       experience: level,
       trainingYears: trainYears,
       trainingMonths: trainMonths,
@@ -337,6 +344,21 @@ const OnboardingPage: React.FC = () => {
     if (step === 3) {
       return (
         <>
+          <Text className={styles.title}>你的身高</Text>
+          <Text className={styles.subtitle}>用于基础代谢和每日基础消耗计算</Text>
+          <WheelPicker
+            index={height - 100}
+            labels={HEIGHT_LABELS}
+            unit="cm"
+            onChange={pickHeight}
+          />
+        </>
+      );
+    }
+
+    if (step === 4) {
+      return (
+        <>
           <Text className={styles.title}>训练经验</Text>
           <Text className={styles.subtitle}>选最接近你现在的情况</Text>
           <View className={styles.cardList}>
@@ -363,7 +385,7 @@ const OnboardingPage: React.FC = () => {
       );
     }
 
-    if (step === 4) {
+    if (step === 5) {
       return (
         <>
           <Text className={styles.title}>训练年限</Text>
