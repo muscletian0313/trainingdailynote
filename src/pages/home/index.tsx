@@ -534,8 +534,8 @@ const HomePage: React.FC = () => {
           )}
           onClick={() => {
             if (Date.now() < suppressTapUntilRef.current) return;
-            // 已经左滑打开时，点一下先收起，不跳转
-            if (swipePlanId === plan.id) {
+            // 任意一张卡左滑打开时，点卡片只收起，不触发跳转。
+            if (swipePlanId) {
               closeSwipe();
               return;
             }
@@ -673,7 +673,7 @@ const HomePage: React.FC = () => {
   };
 
   return (
-    <View className={classnames(styles.page, themeClass)}>
+    <View className={classnames(styles.page, themeClass)} onClick={closeSwipe}>
       <View className={styles.header}>
         <Text className={styles.greeting}>
           {greeting}，{profile.nickname}

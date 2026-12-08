@@ -199,6 +199,10 @@ const MealPage: React.FC = () => {
   };
 
   const openMeal = (m: MealKey) => {
+    if (swipeEntryId) {
+      closeFoodSwipe();
+      return;
+    }
     navigateTo({ url: `/subpackages/diet/meal/index?date=${date}&meal=${m}` });
   };
 
@@ -279,7 +283,7 @@ const MealPage: React.FC = () => {
   const title = isDayMode ? `${dateLabel}饮食` : `${dateLabel} ${MEAL_LABELS[meal]}`;
 
   return (
-    <View className={classnames(styles.page, themeClass)}>
+    <View className={classnames(styles.page, themeClass)} onClick={closeFoodSwipe}>
       <View className={styles.pageHead}>
         <Text className={styles.pageBack} onClick={() => Taro.navigateBack()}>
           ‹
