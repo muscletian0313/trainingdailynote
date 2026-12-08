@@ -28,6 +28,7 @@ import {
 } from '@/utils/workout';
 import { motivationOfDay, MEAL_KEYS, MEAL_LABELS, SNACK_KEYS } from '@/constants';
 import MuscleTag from '@/components/MuscleTag';
+import DietDailyCard from '@/components/DietDailyCard';
 import { formatClock, formatTimer, formatVolume, isDateToday, weekdayLabel } from '@/utils/format';
 import {
   DEFAULT_DAILY_ACTIVITY,
@@ -111,9 +112,11 @@ const HomePage: React.FC = () => {
   const dietRightDeg = 180 - (Math.min(dietPercent, 50) / 50) * 180;
   const dietLeftDeg = 180 - (Math.max(0, dietPercent - 50) / 50) * 180;
   const dietMacros = [
-    { key: 'protein', label: '蛋白', value: todayTotals.protein, target: dietTarget.protein, color: '#ff6b2c' },
-    { key: 'carb', label: '碳水', value: todayTotals.carb, target: dietTarget.carb, color: '#4d8dff' },
-    { key: 'fat', label: '脂肪', value: todayTotals.fat, target: dietTarget.fat, color: '#fbbf24' }
+    { key: 'carb', label: '碳水化合物', value: todayTotals.carb, target: dietTarget.carb, color: '#3ddc97', unit: 'g' as const },
+    { key: 'protein', label: '蛋白质', value: todayTotals.protein, target: dietTarget.protein, color: '#ff6b6b', unit: 'g' as const },
+    { key: 'fat', label: '脂肪', value: todayTotals.fat, target: dietTarget.fat, color: '#f5b942', unit: 'g' as const },
+    { key: 'fiber', label: '膳食纤维', value: todayTotals.fiber, target: dietTarget.fiber, color: '#60a5fa', unit: 'g' as const },
+    { key: 'sodium', label: '钠', value: todayTotals.sodium, target: dietTarget.sodium, color: '#a78bfa', unit: 'mg' as const }
   ];
   const dietMeals = [
     ...MEAL_KEYS.map((meal) => ({
@@ -862,104 +865,20 @@ const HomePage: React.FC = () => {
             <Text className={styles.sectionTitle}>我的饮食计划</Text>
           </View>
 
-          <View className={styles.dietCard} onClick={openDietRecord}>
-            <View className={styles.dietTop}>
-              <View className={styles.dietSide}>
-                <Text className={styles.dietSideLabel}>运动消耗</Text>
-                <Text className={styles.dietSideValue}>{Math.round(todayBurn)}</Text>
-                <Text className={styles.dietSideUnit}>kcal</Text>
-              </View>
-
-              <View className={styles.dietRing}>
-                <View className={classnames(styles.dietRingHalf, styles.dietRingHalfRight)}>
-                  <View
-                    className={styles.dietRingFillRight}
-                    style={{
-                      transform: `rotate(${dietRightDeg}deg)`,
-                      backgroundColor: energyColor
-                    }}
-                  />
-                </View>
-                <View className={classnames(styles.dietRingHalf, styles.dietRingHalfLeft)}>
-                  <View
-                    className={styles.dietRingFillLeft}
-                    style={{
-                      transform: `rotate(${dietLeftDeg}deg)`,
-                      backgroundColor: energyColor
-                    }}
-                  />
-                </View>
-                <View className={styles.dietRingHole}>
-                  <Text className={styles.dietRingLabel} style={{ color: energyColor }}>
-                    {energySurplus ? '热量盈余' : '热量亏空'}
-                  </Text>
-                  <Text className={styles.dietRingValue} style={{ color: energyColor }}>
-                    {energyText}
-                  </Text>
-                  <Text className={styles.dietRingSub}>基础消耗 {baseExpense} kcal</Text>
-                </View>
-              </View>
-
-              <View className={styles.dietSide}>
-                <Text className={styles.dietSideLabel}>饮食摄入</Text>
-                <Text className={styles.dietSideValue}>{Math.round(todayTotals.kcal)}</Text>
-                <Text className={styles.dietSideUnit}>kcal</Text>
-              </View>
-            </View>
-
-            <View className={styles.dietMacros}>
-              {dietMacros.map((item) => (
-                <View key={item.key} className={styles.dietMacroRow}>
-                  <Text className={styles.dietMacroLabel}>{item.label}</Text>
-                  <View className={styles.dietMacroTrack}>
-                    <View
-                      className={styles.dietMacroFill}
-                      style={{
-                        width: `${Math.min(
-                          100,
-                          item.target > 0 ? Math.round((item.value / item.target) * 100) : 0
-                        )}%`,
-                        backgroundColor: item.color
-                      }}
-                    />
-                  </View>
-                  <Text className={styles.dietMacroValue}>
-                    {Math.round(item.value)}
-                    <Text className={styles.dietMacroTarget}>/{item.target}g</Text>
-                  </Text>
-                </View>
-              ))}
-            </View>
-
-            <View className={styles.dietMeals}>
-              {dietMeals.map((item) => (
-                <View
-                  key={item.key}
-                  className={classnames(
-                    styles.dietMeal,
-                    item.kcal > 0 && styles.dietMealOn
-                  )}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    item.meal ? openDietMeal(item.meal) : openDietRecord();
-                  }}
-                >
-                  <Text className={styles.dietMealLabel}>{item.label}</Text>
-                  <Text className={styles.dietMealKcal}>{item.kcal > 0 ? item.kcal : '—'}</Text>
-                </View>
-              ))}
-            </View>
-
-            <View
-              className={styles.dietCta}
-              onClick={(event) => {
-                event.stopPropagation();
-                openDietRecord();
-              }}
-            >
-              <Text className={styles.dietCtaText}>记一餐</Text>
-            </View>
-          </View>
+          <DietDailyCard
+            exerciseKcal={todayBurn}
+            intakeKcal={todayTotals.kcal}
+            baseExpense={baseExpense}
+            energyText={energyText}
+            energySurplus={energySurplus}
+            energyColor={energyColor}
+            rightDeg={dietRightDeg}
+            leftDeg={dietLeftDeg}
+            metrics={dietMacros}
+            meals={dietMeals}
+            onOpenRecord={openDietRecord}
+            onOpenMeal={(meal) => openDietMeal(meal as MealKey)}
+          />
 
           <View className={styles.sectionHeader}>
             <Text className={styles.sectionTitle}>热门饮食</Text>

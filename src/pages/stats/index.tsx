@@ -1,5 +1,5 @@
 ﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿import React, { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Image, ScrollView } from '@tarojs/components';
+import { View, Text, ScrollView } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { navigateTo } from '@/utils/taro';
 import { loadJSON, saveJSON, STORAGE_KEYS } from '@/utils/storage';
@@ -20,8 +20,8 @@ import BodyDataView from '@/components/BodyDataView';
 import PrTrendChart from '@/components/PrTrendChart';
 import DietTargetSheet from '@/components/DietTargetSheet';
 import CloseButton from '@/components/CloseButton';
+import DietDailyCard from '@/components/DietDailyCard';
 import ScrollLock from '@/components/ScrollLock';
-import { findFood, foodIcon, foodPhotoThumb } from '@/data/foods';
 import {
   DEFAULT_DAILY_ACTIVITY,
   baseExpenseOf,
@@ -79,15 +79,12 @@ const StatsPage: React.FC = () => {
   const addPlan = usePlanStore((state) => state.addPlan);
   const attachPlanToSession = useSessionStore((state) => state.attachPlanToSession);
   const dietDays = useDietStore((state) => state.days);
-  const customFoods = useDietStore((state) => state.customFoods);
   const customTarget = useDietStore((state) => state.target);
   const profile = useProfileStore((state) => state.profile);
   const bodyRecords = useBodyStore((state) => state.records);
 
   /** 日历 tab：训练 / 饮食 / 体重维度 */
   const [calendarTab, setCalendarTab] = useState<'training' | 'diet' | 'body'>('training');
-  /** 加餐折叠块：默认收起，有记录时自动展开 */
-  const [snackOpen, setSnackOpen] = useState<boolean>(false);
   /** PR 趋势图当前选中的动作；默认跟随 1RM 最高的那一项 */
   const [prPick, setPrPick] = useState<string | null>(null);
   /** 收起动画期间保留上一张图（动作名 + 数据快照），否则旧图会瞬间消失 */
@@ -165,7 +162,7 @@ const StatsPage: React.FC = () => {
       value: todayTotals.carb,
       target: dietTarget.carb,
       color: '#3ddc97',
-      unit: '克'
+      unit: 'g' as const
     },
     {
       key: 'protein',
@@ -173,7 +170,7 @@ const StatsPage: React.FC = () => {
       value: todayTotals.protein,
       target: dietTarget.protein,
       color: '#ff6b6b',
-      unit: '克'
+      unit: 'g' as const
     },
     {
       key: 'fat',
@@ -181,7 +178,7 @@ const StatsPage: React.FC = () => {
       value: todayTotals.fat,
       target: dietTarget.fat,
       color: '#f5b942',
-      unit: '克'
+      unit: 'g' as const
     },
     {
       key: 'fiber',
@@ -189,7 +186,7 @@ const StatsPage: React.FC = () => {
       value: todayTotals.fiber,
       target: dietTarget.fiber,
       color: '#60a5fa',
-      unit: '克'
+      unit: 'g' as const
     },
     {
       key: 'sodium',
@@ -197,7 +194,26 @@ const StatsPage: React.FC = () => {
       value: todayTotals.sodium,
       target: dietTarget.sodium,
       color: '#a78bfa',
-      unit: 'mg'
+      unit: 'mg' as const
+    }
+  ];
+  const dietSummaryMeals = [
+    ...MEAL_KEYS.map((meal) => ({
+      key: meal as string,
+      label: MEAL_LABELS[meal],
+      kcal: Math.round(mealTotals(todayDiet?.meals?.[meal] ?? []).kcal),
+      meal: meal as string | null
+    })),
+    {
+      key: 'snack',
+      label: '加餐',
+      kcal: Math.round(
+        SNACK_KEYS.reduce(
+          (sum, key) => sum + mealTotals(todayDiet?.meals?.[key] ?? []).kcal,
+          0
+        )
+      ),
+      meal: null as string | null
     }
   ];
 
@@ -369,243 +385,20 @@ const StatsPage: React.FC = () => {
                 设目标 ›
               </Text>
             </View>
-            <View className={styles.dietCard}>
-              <View className={styles.dietTop}>
-                <View className={styles.dietSide}>
-                  <Text className={styles.dietSideLabel}>运动消耗</Text>
-                  <Text className={styles.dietSideValue}>{Math.round(todayBurn)}</Text>
-                  <Text className={styles.dietSideUnit}>kcal</Text>
-                </View>
-
-                <View className={styles.ring}>
-                  <View className={classnames(styles.ringHalf, styles.ringHalfRight)}>
-                    <View
-                      className={styles.ringFillRight}
-                      style={{
-                        transform: `rotate(${ringRightDeg}deg)`,
-                        backgroundColor: energyColor
-                      }}
-                    />
-                  </View>
-                  <View className={classnames(styles.ringHalf, styles.ringHalfLeft)}>
-                    <View
-                      className={styles.ringFillLeft}
-                      style={{
-                        transform: `rotate(${ringLeftDeg}deg)`,
-                        backgroundColor: energyColor
-                      }}
-                    />
-                  </View>
-                  <View className={styles.ringHole}>
-                    <Text className={styles.ringLabel} style={{ color: energyColor }}>
-                      {energySurplus ? '热量盈余' : '热量亏空'}
-                    </Text>
-                    <Text className={styles.ringValue} style={{ color: energyColor }}>
-                      {energyText}
-                    </Text>
-                    <Text className={styles.ringSub}>基础消耗 {baseExpense} kcal</Text>
-                  </View>
-                </View>
-
-                <View className={styles.dietSide}>
-                  <Text className={styles.dietSideLabel}>饮食摄入</Text>
-                  <Text className={styles.dietSideValue}>{Math.round(todayTotals.kcal)}</Text>
-                  <Text className={styles.dietSideUnit}>kcal</Text>
-                </View>
-              </View>
-
-              <View className={styles.macroRow}>
-                {macroItems.map((item) => {
-                  const percent = item.target > 0 ? (item.value / item.target) * 100 : 0;
-                  return (
-                    <View key={item.key} className={styles.macroCol}>
-                      <Text className={styles.macroLabel}>{item.label}</Text>
-                      <View className={styles.macroTrack}>
-                        <View
-                          className={styles.macroFill}
-                          style={{
-                            width: `${Math.min(100, Math.round(percent))}%`,
-                            backgroundColor: item.color
-                          }}
-                        />
-                      </View>
-                      <Text className={styles.macroValue}>
-                        {Math.round(item.value)}
-                        <Text className={styles.macroTarget}> / {item.target}</Text>
-                        <Text className={styles.macroUnit}> {item.unit}</Text>
-                      </Text>
-                    </View>
-                  );
-                })}
-              </View>
-
-              {/* 正餐：早餐 / 午餐 / 晚餐 + 加餐折叠 */}
-              <View className={styles.mealList}>
-                {MEAL_KEYS.map((meal) => {
-                  const entries = todayDiet?.meals?.[meal] ?? [];
-                  const sum = mealTotals(entries);
-                  return (
-                    <View key={meal} className={styles.mealBlock}>
-                      <View
-                        className={styles.mealBlockHead}
-                        onClick={() => openDietPicker(todayKey, meal)}
-                      >
-                        <Text className={styles.mealBlockName}>{MEAL_LABELS[meal]}</Text>
-                        <View className={styles.mealBlockRight}>
-                          {entries.length ? (
-                            <Text className={styles.mealBlockKcal}>
-                              {Math.round(sum.kcal)} 千卡
-                            </Text>
-                          ) : null}
-                          <Text className={styles.mealBlockArrow}>›</Text>
-                        </View>
-                      </View>
-
-                      {entries.map((entry) => {
-                        const food = findFood(entry.foodId ?? '', customFoods);
-                        const photo = food ? food.image || foodPhotoThumb(food) : null;
-                        return (
-                          <View
-                            key={entry.id}
-                            className={styles.mealFoodRow}
-                            onClick={() =>
-                              navigateTo({
-                                url: `/subpackages/diet/food-picker/index?date=${todayKey}&meal=${meal}&entryId=${entry.id}&foodId=${entry.foodId ?? ''}&grams=${entry.grams}`
-                              })
-                            }
-                          >
-                            {photo ? (
-                              <Image
-                                className={styles.mealFoodImg}
-                                src={photo}
-                                mode="aspectFill"
-                              />
-                            ) : food ? (
-                              <View className={styles.mealFoodIcon}>
-                                <Image
-                                  className={styles.mealFoodIconImg}
-                                  src={foodIcon(food)}
-                                  mode="aspectFit"
-                                />
-                              </View>
-                            ) : null}
-                            <View className={styles.mealFoodMain}>
-                              <Text className={styles.mealFoodName}>{entry.name}</Text>
-                              <Text className={styles.mealFoodGrams}>{entry.grams} 克</Text>
-                            </View>
-                            <Text className={styles.mealFoodKcal}>
-                              {Math.round(entry.kcal)} 千卡
-                            </Text>
-                            <Text className={styles.mealFoodArrow}>›</Text>
-                          </View>
-                        );
-                      })}
-                    </View>
-                  );
-                })}
-
-                {/* 加餐折叠块 */}
-                <View className={styles.snackBlock}>
-                  <View
-                    className={styles.mealBlockHead}
-                    onClick={() => setSnackOpen((v) => !v)}
-                  >
-                    <Text className={styles.mealBlockName}>加餐</Text>
-                    <View className={styles.mealBlockRight}>
-                      {SNACK_KEYS.some(
-                        (k) => (todayDiet?.meals?.[k] ?? []).length > 0
-                      ) ? (
-                        <Text className={styles.mealBlockKcal}>
-                          {Math.round(
-                            SNACK_KEYS.reduce(
-                              (sum, k) =>
-                                sum + mealTotals(todayDiet?.meals?.[k] ?? []).kcal,
-                              0
-                            )
-                          )}{' '}
-                          千卡
-                        </Text>
-                      ) : null}
-                      <Text
-                        className={classnames(
-                          styles.mealBlockArrow,
-                          snackOpen && styles.mealBlockArrowOpen
-                        )}
-                      >
-                        ›
-                      </Text>
-                    </View>
-                  </View>
-
-                  {snackOpen
-                    ? SNACK_KEYS.map((meal) => {
-                        const entries = todayDiet?.meals?.[meal] ?? [];
-                        const sum = mealTotals(entries);
-                        return (
-                          <View key={meal} className={styles.snackItem}>
-                            <View
-                              className={styles.snackItemHead}
-                              onClick={() => openDietPicker(todayKey, meal)}
-                            >
-                              <Text className={styles.snackItemName}>
-                                {MEAL_LABELS[meal]}
-                              </Text>
-                              <View className={styles.snackItemRight}>
-                                {entries.length ? (
-                                  <Text className={styles.snackItemKcal}>
-                                    {Math.round(sum.kcal)} 千卡
-                                  </Text>
-                                ) : null}
-                                <Text className={styles.snackItemArrow}>›</Text>
-                              </View>
-                            </View>
-                            {entries.map((entry) => {
-                              const food = findFood(entry.foodId ?? '', customFoods);
-                              const photo = food ? food.image || foodPhotoThumb(food) : null;
-                              return (
-                                <View
-                                  key={entry.id}
-                                  className={styles.snackFoodRow}
-                                  onClick={() =>
-                                    navigateTo({
-                                      url: `/subpackages/diet/food-picker/index?date=${todayKey}&meal=${meal}&entryId=${entry.id}&foodId=${entry.foodId ?? ''}&grams=${entry.grams}`
-                                    })
-                                  }
-                                >
-                                  {photo ? (
-                                    <Image
-                                      className={styles.snackFoodImg}
-                                      src={photo}
-                                      mode="aspectFill"
-                                    />
-                                  ) : food ? (
-                                    <View className={styles.snackFoodIcon}>
-                                      <Image
-                                        className={styles.snackFoodIconImg}
-                                        src={foodIcon(food)}
-                                        mode="aspectFit"
-                                      />
-                                    </View>
-                                  ) : null}
-                                  <View className={styles.snackFoodMain}>
-                                    <Text className={styles.snackFoodName}>{entry.name}</Text>
-                                    <Text className={styles.snackFoodGrams}>
-                                      {entry.grams} 克
-                                    </Text>
-                                  </View>
-                                  <Text className={styles.snackFoodKcal}>
-                                    {Math.round(entry.kcal)} 千卡
-                                  </Text>
-                                </View>
-                              );
-                            })}
-                          </View>
-                        );
-                      })
-                    : null}
-                </View>
-              </View>
-            </View>
+            <DietDailyCard
+              exerciseKcal={todayBurn}
+              intakeKcal={todayTotals.kcal}
+              baseExpense={baseExpense}
+              energyText={energyText}
+              energySurplus={energySurplus}
+              energyColor={energyColor}
+              rightDeg={ringRightDeg}
+              leftDeg={ringLeftDeg}
+              metrics={macroItems}
+              meals={dietSummaryMeals}
+              onOpenRecord={() => openDietDay(todayKey)}
+              onOpenMeal={(meal) => openDietPicker(todayKey, meal as MealKey)}
+            />
           </View>
         </>
       ) : calendarTab === 'body' ? (
