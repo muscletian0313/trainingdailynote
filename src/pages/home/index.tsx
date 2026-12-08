@@ -32,7 +32,6 @@ import { formatClock, formatTimer, formatVolume, isDateToday, weekdayLabel } fro
 import { dayTotals, mealTotals, resolveDietTarget } from '@/utils/diet';
 import { muscleImageOf } from '@/utils/muscleImage';
 import { cloudFile } from '@/utils/cloudAsset';
-import { saveJSON, STORAGE_KEYS } from '@/utils/storage';
 import { usePageTheme } from '@/hooks/usePageTheme';
 import { WORKOUT_TEMPLATES, templateArtOf } from '@/data/workoutTemplates';
 import { FEATURED_PROGRAMS, type WorkoutProgram } from '@/data/featuredPrograms';
@@ -120,10 +119,6 @@ const HomePage: React.FC = () => {
   };
   const openDietRecord = () => {
     navigateTo({ url: `/subpackages/diet/meal/index?date=${todayKey}&mode=day` });
-  };
-  const openDietCalendar = () => {
-    saveJSON(STORAGE_KEYS.calendarTab, 'diet');
-    Taro.switchTab({ url: '/pages/stats/index' });
   };
 
   /** 左滑删除：同时只允许一张卡打开 */
@@ -849,7 +844,7 @@ const HomePage: React.FC = () => {
             <Text className={styles.sectionTitle}>我的饮食计划</Text>
           </View>
 
-          <View className={styles.dietCard} onClick={openDietCalendar}>
+          <View className={styles.dietCard} onClick={openDietRecord}>
             <View className={styles.dietTop}>
               <View className={styles.dietSide}>
                 <Text className={styles.dietSideLabel}>运动消耗</Text>
