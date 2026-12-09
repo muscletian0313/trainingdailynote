@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Input, ScrollView, Image } from '@tarojs/components';
 import Taro, { useRouter } from '@tarojs/taro';
 import dayjs from 'dayjs';
@@ -58,6 +58,10 @@ function entryOf(food: FoodItem, grams: number): Omit<DietEntry, 'id'> {
 /** 默认记录份量：统一按 100g */
 const DEFAULT_GRAMS = 100;
 
+function foodNameKey(name: string): string {
+  return name.trim().toLocaleLowerCase();
+}
+
 /** 展示图：自定义拍照 > 预置实拍图；都没有就走图标 */
 function photoOf(food: FoodItem): string {
   return food.image || foodPhoto(food) || '';
@@ -112,6 +116,26 @@ const FoodPickerPage: React.FC = () => {
   /** 扫到但没查到的条码：带进自定义表单，填一次后永久记住 */
   const [pendingBarcode, setPendingBarcode] = useState('');
   const [form, setForm] = useState(emptyFoodForm());
+  const [mealSheetOpen, setMealSheetOpen] = useState(false);
+  const [targetPulse, setTargetPulse] = useState(false);
+  const [flight, setFlight] = useState<{
+    key: number;
+    food: FoodItem;
+    startX: number;
+    startY: number;
+    dx: number;
+    dy: number;
+  } | null>(null);
+  const flightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pulseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (flightTimer.current) clearTimeout(flightTimer.current);
+      if (pulseTimer.current) clearTimeout(pulseTimer.current);
+    },
+    []
+  );
 
   /** 从单餐页点食物进来时，自动打开该食物的详情弹层，带上当前克数 */
   useEffect(() => {
@@ -129,11 +153,48 @@ const FoodPickerPage: React.FC = () => {
   }, [router.params?.entryId, router.params?.foodId, router.params?.grams, customFoods]);
 
   const allFoods = useMemo(() => [...customFoods, ...PRESET_FOODS], [customFoods]);
+  const commonFoods = useMemo(() => {
+    const byId = new Map<string, FoodItem>();
+    const byName = new Map<string, FoodItem>();
+    allFoods.forEach((food) => {
+      if (!byId.has(food.id)) byId.set(food.id, food);
+      const key = foodNameKey(food.name);
+      if (!byName.has(key)) byName.set(key, food);
+    });
+
+    const ordered: FoodItem[] = [];
+    const seen = new Set<string>();
+    const recentDays = Object.values(days).sort(
+      (a, b) => b.date.localeCompare(a.date) || b.updatedAt - a.updatedAt
+    );
+    recentDays.forEach((day) => {
+      const entries = Object.values(day.meals).flat().reverse();
+      entries.forEach((entry) => {
+        const food =
+          (entry.foodId ? byId.get(entry.foodId) : undefined) ??
+          byName.get(foodNameKey(entry.name));
+        if (!food) return;
+        const key = foodNameKey(food.name);
+        if (seen.has(key)) return;
+        seen.add(key);
+        ordered.push(food);
+      });
+    });
+
+    allFoods.forEach((food) => {
+      const key = foodNameKey(food.name);
+      if (seen.has(key)) return;
+      seen.add(key);
+      ordered.push(food);
+    });
+    return ordered;
+  }, [allFoods, days]);
 
   const foodList = useMemo(() => {
     if (rail === 'templates') return [];
     const text = keyword.trim();
-    return allFoods.filter((item) => {
+    const source = rail === 'common' ? commonFoods : allFoods;
+    return source.filter((item) => {
       const okRail =
         rail === 'common'
           ? true
@@ -143,7 +204,7 @@ const FoodPickerPage: React.FC = () => {
       const okText = !text || item.name.includes(text);
       return okRail && okText;
     });
-  }, [allFoods, rail, keyword]);
+  }, [allFoods, commonFoods, rail, keyword]);
 
   /** 列表分批渲染：食物库变多以后一次铺开会卡，滚到底再加一批 */
   const PAGE_SIZE = 30;
@@ -162,13 +223,48 @@ const FoodPickerPage: React.FC = () => {
 
   const goBack = () => Taro.navigateBack();
 
+  const pulseMealTarget = () => {
+    if (pulseTimer.current) clearTimeout(pulseTimer.current);
+    setTargetPulse(true);
+    pulseTimer.current = setTimeout(() => setTargetPulse(false), 420);
+  };
+
+  const playAddAnimation = (
+    food: FoodItem,
+    event: any,
+    commit: () => void
+  ) => {
+    const info = Taro.getSystemInfoSync();
+    const point = event?.changedTouches?.[0] ?? event?.detail ?? {};
+    const startX = Number(point.clientX ?? point.x) || info.windowWidth - 48;
+    const startY = Number(point.clientY ?? point.y) || info.windowHeight / 2;
+    const safeBottom = info.safeArea
+      ? Math.max(0, info.windowHeight - info.safeArea.bottom)
+      : 0;
+    const endX = 52;
+    const endY = info.windowHeight - safeBottom * 2 - 40;
+
+    if (flightTimer.current) clearTimeout(flightTimer.current);
+    setFlight({
+      key: Date.now(),
+      food,
+      startX,
+      startY,
+      dx: endX - startX,
+      dy: endY - startY
+    });
+    pulseMealTarget();
+    flightTimer.current = setTimeout(() => setFlight(null), 700);
+    setTimeout(commit, 20);
+  };
+
   const openDetail = (food: FoodItem) => {
     setDetail(food);
     setGrams(String(DEFAULT_GRAMS));
     setEditEntryId(null);
   };
 
-  const confirmAdd = () => {
+  const confirmAdd = (event: any) => {
     if (!detail) return;
     const value = Number(grams);
     if (!Number.isFinite(value) || value <= 0) {
@@ -176,13 +272,15 @@ const FoodPickerPage: React.FC = () => {
       return;
     }
     const entry = entryOf(detail, value);
-    if (editEntryId) {
-      updateEntry(date, meal, editEntryId, entry);
-    } else {
-      addEntry(date, meal, entry);
-    }
-    setDetail(null);
-    setEditEntryId(null);
+    playAddAnimation(detail, event, () => {
+      if (editEntryId) {
+        updateEntry(date, meal, editEntryId, entry);
+      } else {
+        addEntry(date, meal, entry);
+      }
+      setDetail(null);
+      setEditEntryId(null);
+    });
   };
 
   const deleteDetailEntry = () => {
@@ -192,12 +290,15 @@ const FoodPickerPage: React.FC = () => {
     setEditEntryId(null);
   };
 
-  const quickAdd = (food: FoodItem) => {
-    addEntry(date, meal, entryOf(food, DEFAULT_GRAMS));
+  const quickAdd = (food: FoodItem, event: any) => {
+    playAddAnimation(food, event, () => {
+      addEntry(date, meal, entryOf(food, DEFAULT_GRAMS));
+    });
   };
 
   const useTemplate = (template: DietMealTemplate) => {
     applyMealTemplate(date, meal, template.id);
+    pulseMealTarget();
     showToast({ title: `已添加${template.name}`, icon: 'none' });
   };
 
@@ -434,7 +535,7 @@ const FoodPickerPage: React.FC = () => {
                         className={styles.foodAdd}
                         onClick={(event) => {
                           event.stopPropagation();
-                          quickAdd(food);
+                          quickAdd(food, event);
                         }}
                       >
                         <Text className={styles.foodAddText}>＋</Text>
@@ -467,14 +568,110 @@ const FoodPickerPage: React.FC = () => {
 
         {/* 底部：已选数量 + 完成 */}
         <View className={styles.pickFooter}>
-          <Text className={styles.pickFooterText}>
-            添加{MEAL_LABELS[meal]} · {mealEntries.length}
-          </Text>
+          <View
+            id="diet-meal-target"
+            className={classnames(
+              styles.mealTarget,
+              targetPulse && styles.mealTargetPulse
+            )}
+            onClick={() => setMealSheetOpen(true)}
+          >
+            <View className={styles.mealTargetIcon}>
+              <View className={styles.mealPlate}>
+                <View className={styles.mealPlateInner} />
+              </View>
+              <View className={styles.mealChevron} />
+            </View>
+            <Text className={styles.mealTargetText}>
+              {MEAL_LABELS[meal]} · {mealEntries.length}
+            </Text>
+          </View>
           <View className={styles.pickDone} onClick={goBack}>
             <Text className={styles.pickDoneText}>完成</Text>
           </View>
         </View>
       </View>
+
+      {mealSheetOpen ? (
+        <View className={styles.mealSheetMask} onClick={() => setMealSheetOpen(false)}>
+          <View
+            className={styles.mealSheet}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <View className={styles.mealSheetHandle} />
+            <View className={styles.mealSheetHead}>
+              <View>
+                <Text className={styles.mealSheetTitle}>{MEAL_LABELS[meal]}清单</Text>
+                <Text className={styles.mealSheetSubtitle}>
+                  {mealEntries.length} 项 · {Math.round(mealTotals(mealEntries).kcal)} 千卡
+                </Text>
+              </View>
+              <Text className={styles.mealSheetHint}>本次已吃</Text>
+            </View>
+            {mealEntries.length ? (
+              <ScrollView scrollY className={styles.mealSheetList}>
+                {mealEntries.map((entry) => {
+                  const food = findFood(entry.foodId ?? '', customFoods);
+                  const photo = food ? listPhotoOf(food) : '';
+                  return (
+                    <View key={entry.id} className={styles.mealSheetRow}>
+                      <View className={styles.mealSheetIcon}>
+                        {food ? (
+                          <Image
+                            className={styles.mealSheetIconImg}
+                            src={photo || foodIcon(food)}
+                            mode={photo ? 'aspectFill' : 'aspectFit'}
+                          />
+                        ) : (
+                          <Text className={styles.mealSheetIconText}>食</Text>
+                        )}
+                      </View>
+                      <View className={styles.mealSheetMain}>
+                        <Text className={styles.mealSheetName}>{entry.name}</Text>
+                        <Text className={styles.mealSheetMeta}>
+                          {entry.grams} 克 · {Math.round(entry.kcal)} 千卡
+                        </Text>
+                      </View>
+                    </View>
+                  );
+                })}
+              </ScrollView>
+            ) : (
+              <View className={styles.mealSheetEmpty}>
+                <Text className={styles.mealSheetEmptyTitle}>这一餐还没有食物</Text>
+                <Text className={styles.mealSheetEmptyText}>
+                  从右侧点＋，食物会飞到这里。
+                </Text>
+              </View>
+            )}
+            <View className={styles.mealSheetDone} onClick={() => setMealSheetOpen(false)}>
+              <Text className={styles.mealSheetDoneText}>完成</Text>
+            </View>
+          </View>
+        </View>
+      ) : null}
+
+      {flight ? (
+        <View
+          key={flight.key}
+          className={styles.addFlight}
+          style={{
+            left: `${flight.startX}px`,
+            top: `${flight.startY}px`,
+            '--flight-x': `${flight.dx}px`,
+            '--flight-y': `${flight.dy}px`
+          } as React.CSSProperties}
+        >
+          <View className={styles.addFlightInner}>
+            <Image
+              className={styles.addFlightImg}
+              src={listPhotoOf(flight.food) || foodIcon(flight.food)}
+              mode={listPhotoOf(flight.food) ? 'aspectFill' : 'aspectFit'}
+            />
+          </View>
+          <Text className={styles.addFlightPlus}>+1</Text>
+        </View>
+      ) : null}
 
       {/* 食物详情：克数 + 五项营养 */}
       {detail && detailNutrition ? (
@@ -572,7 +769,11 @@ const FoodPickerPage: React.FC = () => {
                 <Text className={styles.detailCancel} onClick={() => setDetail(null)}>
                   取消
                 </Text>
-                <View className={styles.detailSave} onClick={confirmAdd}>
+                <View
+                  id="diet-detail-save"
+                  className={styles.detailSave}
+                  onClick={confirmAdd}
+                >
                   <Text className={styles.detailSaveText}>保存</Text>
                 </View>
               </View>
