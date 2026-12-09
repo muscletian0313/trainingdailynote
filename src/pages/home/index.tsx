@@ -4,7 +4,7 @@ import Taro, { useDidShow } from '@tarojs/taro';
 import { navigateTo, redirectTo, showModal, showToast, vibrate } from '@/utils/taro';
 import dayjs from 'dayjs';
 import classnames from 'classnames';
-import type { Plan, Session } from '@/types';
+import type { MuscleGroup, Plan, Session } from '@/types';
 import { useSessionStore } from '@/store/useSessionStore';
 import { usePlanStore } from '@/store/usePlanStore';
 import { useProfileStore } from '@/store/useProfileStore';
@@ -24,7 +24,7 @@ import {
   sessionTotalSets,
   sessionTotalWeight
 } from '@/utils/workout';
-import { motivationOfDay, MUSCLE_LABELS } from '@/constants';
+import { motivationOfDay } from '@/constants';
 import MuscleTag from '@/components/MuscleTag';
 import { formatClock, formatTimer, formatVolume, isDateToday, weekdayLabel } from '@/utils/format';
 import { muscleImageOf } from '@/utils/muscleImage';
@@ -613,6 +613,105 @@ const HomePage: React.FC = () => {
     );
   };
 
+  /** 草稿卡：完全复用计划卡骨架，只把状态换成「草稿」 */
+  const renderDraftCard = (value: PlanDraft) => {
+    const muscles = [
+      value.primaryMuscle,
+      ...value.secondaryMuscles
+    ].filter((muscle): muscle is MuscleGroup => Boolean(muscle));
+    const draftWeight = value.exercises.reduce(
+      (sum, exercise) =>
+        sum +
+        exercise.sets.reduce(
+          (setSum, set) => setSum + Math.abs(set.weight ?? 0),
+          0
+        ),
+      0
+    );
+    const draftSets = value.exercises.reduce(
+      (sum, exercise) => sum + exercise.sets.length,
+      0
+    );
+    const bgImage = muscleImageOf(muscles[0]);
+
+    return (
+      <View
+        key="plan-draft"
+        className={classnames(styles.planCard, bgImage && styles.planCardWithImage)}
+        onClick={() => navigateTo({ url: '/pages/plan-edit/index' })}
+      >
+        {bgImage ? (
+          <>
+            <Image className={styles.cardImage} src={bgImage} mode="aspectFill" />
+            <View className={styles.cardScrim} />
+          </>
+        ) : null}
+
+        <View className={styles.planCardBody}>
+          <View className={styles.planTop}>
+            <Text className={styles.planDate}>
+              {value.startDate
+                ? dayjs(value.startDate).format('M月D日')
+                : '未设置日期'}
+            </Text>
+            <Text className={styles.pendingBadge}>草稿</Text>
+          </View>
+
+          <View className={styles.planNameRow}>
+            <Text className={styles.planCardName}>
+              {value.name.trim() || '未命名计划'}
+            </Text>
+          </View>
+
+          <View className={styles.planCardTags}>
+            {muscles.length ? (
+              muscles.map((muscle) => (
+                <MuscleTag
+                  key={muscle}
+                  muscle={muscle}
+                  className={styles.planTag}
+                />
+              ))
+            ) : (
+              <Text className={styles.noMuscle}>还没选择训练部位</Text>
+            )}
+          </View>
+
+          <View className={styles.statsRow}>
+            <View className={styles.statItem}>
+              <Text className={styles.statValue}>
+                {draftWeight ? formatVolume(draftWeight) : '—'}
+                {draftWeight ? <Text className={styles.statUnit}>kg</Text> : null}
+              </Text>
+              <Text className={styles.statLabel}>总重量</Text>
+            </View>
+            <View className={styles.statDivider} />
+            <View className={styles.statItem}>
+              <Text className={styles.statValue}>
+                {draftSets || '—'}
+                {draftSets ? <Text className={styles.statUnit}>组</Text> : null}
+              </Text>
+              <Text className={styles.statLabel}>总组数</Text>
+            </View>
+            <View className={styles.statDivider} />
+            <View className={styles.statItem}>
+              <Text className={styles.statValue}>
+                {value.exercises.length}
+                <Text className={styles.statUnit}>个</Text>
+              </Text>
+              <Text className={styles.statLabel}>动作数</Text>
+            </View>
+            <View className={styles.statDivider} />
+            <View className={styles.statItem}>
+              <Text className={styles.statValue}>—</Text>
+              <Text className={styles.statLabel}>消耗</Text>
+            </View>
+          </View>
+        </View>
+      </View>
+    );
+  };
+
   return (
     <View
       className={classnames(styles.page, themeClass)}
@@ -774,35 +873,7 @@ const HomePage: React.FC = () => {
                 <Text className={styles.sectionTitle}>草稿</Text>
                 <Text className={styles.templateCount}>未完成计划</Text>
               </View>
-              <View
-                className={styles.draftCard}
-                onClick={() => navigateTo({ url: '/pages/plan-edit/index' })}
-              >
-                <View className={styles.draftIcon}>
-                  <Text className={styles.draftIconText}>稿</Text>
-                </View>
-                <View className={styles.draftMain}>
-                  <Text className={styles.draftName}>
-                    {draft.name.trim() || '未命名计划'}
-                  </Text>
-                  <Text className={styles.draftMeta}>
-                    {draft.primaryMuscle
-                      ? MUSCLE_LABELS[draft.primaryMuscle]
-                      : '未选择部位'}
-                    {' · '}
-                    {draft.exercises.length} 个动作
-                  </Text>
-                  <Text className={styles.draftTime}>
-                    {draft.updatedAt
-                      ? `${dayjs(draft.updatedAt).format('M月D日 HH:mm')} 保存`
-                      : '尚未保存'}
-                  </Text>
-                </View>
-                <View className={styles.draftAction}>
-                  <Text className={styles.draftActionText}>继续编辑</Text>
-                  <Text className={styles.draftArrow}>›</Text>
-                </View>
-              </View>
+              {renderDraftCard(draft)}
             </>
           ) : null}
         </>
