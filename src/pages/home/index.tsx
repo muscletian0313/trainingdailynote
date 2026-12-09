@@ -1,18 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Image } from '@tarojs/components';
-import Taro from '@tarojs/taro';
+import Taro, { useDidShow } from '@tarojs/taro';
 import { navigateTo, redirectTo, showModal, showToast, vibrate } from '@/utils/taro';
 import dayjs from 'dayjs';
 import classnames from 'classnames';
-import type { MealKey, Plan, Session } from '@/types';
+import type { Plan, Session } from '@/types';
 import { useSessionStore } from '@/store/useSessionStore';
 import { usePlanStore } from '@/store/usePlanStore';
 import { useProfileStore } from '@/store/useProfileStore';
-import { useDietStore } from '@/store/useDietStore';
 import {
   displayPlanName,
   sessionDisplayCalories,
-  sessionEffectiveCalories,
   isCardioPlan,
   isExerciseFinished,
   isPlanFinished,
@@ -26,35 +24,19 @@ import {
   sessionTotalSets,
   sessionTotalWeight
 } from '@/utils/workout';
-import { motivationOfDay, MEAL_KEYS, MEAL_LABELS, SNACK_KEYS } from '@/constants';
+import { motivationOfDay, MUSCLE_LABELS } from '@/constants';
 import MuscleTag from '@/components/MuscleTag';
 import { formatClock, formatTimer, formatVolume, isDateToday, weekdayLabel } from '@/utils/format';
-import {
-  DEFAULT_DAILY_ACTIVITY,
-  baseExpenseOf,
-  dayTotals,
-  energyBalanceOf,
-  mealTotals,
-  resolveDietTarget
-} from '@/utils/diet';
 import { muscleImageOf } from '@/utils/muscleImage';
 import { cloudFile } from '@/utils/cloudAsset';
 import { usePageTheme } from '@/hooks/usePageTheme';
 import { WORKOUT_TEMPLATES, templateArtOf } from '@/data/workoutTemplates';
 import { FEATURED_PROGRAMS, type WorkoutProgram } from '@/data/featuredPrograms';
+import { loadPlanDraft, type PlanDraft } from '@/utils/planDraft';
 import styles from './index.module.scss';
 
 /** 「没有计划」空卡片的背景壁画 */
 const EMPTY_BG = cloudFile('muscle/mural.jpg');
-
-/**
- * 热门饮食：先内置两条，和热门计划一样后续再走云端。
- * 目前没有饮食计划详情页，点卡片先落到「今天的饮食记录」。
- */
-const HOT_DIETS = [
-  { id: 'diet-muscle', name: '增肌饮食', kcal: 3000, note: '高蛋白 · 三餐' },
-  { id: 'diet-cut', name: '减脂饮食', kcal: 1600, note: '低碳 · 三餐' }
-];
 
 const HomePage: React.FC = () => {
   const themeClass = usePageTheme();
@@ -69,76 +51,15 @@ const HomePage: React.FC = () => {
   const deleteSessionsByPlan = useSessionStore((state) => state.deleteSessionsByPlan);
   const profile = useProfileStore((state) => state.profile);
 
-  /** 首页主区块：训练 / 饮食 两套内容，默认训练 */
-  const [homeTab, setHomeTab] = useState<'training' | 'diet'>('training');
+  /** 首页主区块：训练 / 热门计划，默认训练 */
+  const [homeTab, setHomeTab] = useState<'training' | 'hot'>('training');
+  const [draft, setDraft] = useState<PlanDraft | null>(() => loadPlanDraft());
+
+  useDidShow(() => {
+    setDraft(loadPlanDraft());
+  });
 
   /** 饮食：今天的三餐与营养目标，口径和日历饮食页保持一致 */
-  const dietDays = useDietStore((state) => state.days);
-  const dietCustomTarget = useDietStore((state) => state.target);
-  const dietTarget = useMemo(
-    () => resolveDietTarget(profile, dietCustomTarget),
-    [profile, dietCustomTarget]
-  );
-  const baseExpense = useMemo(
-    () =>
-      baseExpenseOf(
-        profile,
-        dietCustomTarget?.dailyActivity ?? DEFAULT_DAILY_ACTIVITY
-      ),
-    [profile, dietCustomTarget?.dailyActivity]
-  );
-  const todayKey = dayjs().format('YYYY-MM-DD');
-  const todayDiet = dietDays[todayKey];
-  const todayTotals = useMemo(() => dayTotals(todayDiet), [todayDiet]);
-  /** 今天的运动消耗：填了实际值用它，没填用系统预估顶上 */
-  const todayBurn = useMemo(
-    () =>
-      sessions.reduce((sum, session) => {
-        if (dayjs(session.startedAt).format('YYYY-MM-DD') !== todayKey) return sum;
-        return sum + sessionEffectiveCalories(session, profile.weight ?? 0, profile.gender);
-      }, 0),
-    [sessions, todayKey, profile.weight, profile.gender]
-  );
-  /** 净热量 = 饮食摄入 - 运动消耗 - 基础消耗；负数亏空，正数盈余 */
-  const energyBalance = energyBalanceOf(todayTotals.kcal, todayBurn, baseExpense);
-  const energySurplus = energyBalance > 0;
-  const energyColor = energySurplus ? '#f87171' : '#34d399';
-  const energyAbs = Math.abs(energyBalance);
-  const energyText = energyBalance > 0 ? `+${energyBalance}` : String(energyBalance);
-  const dietPercent =
-    baseExpense > 0 ? Math.min(100, (energyAbs / baseExpense) * 100) : 0;
-  /** 圆环用左右两个半圆拼出来，和日历饮食卡同一套写法 */
-  const dietRightDeg = 180 - (Math.min(dietPercent, 50) / 50) * 180;
-  const dietLeftDeg = 180 - (Math.max(0, dietPercent - 50) / 50) * 180;
-  const dietMacros = [
-    { key: 'protein', label: '蛋白', value: todayTotals.protein, target: dietTarget.protein, color: '#ff6b2c' },
-    { key: 'carb', label: '碳水', value: todayTotals.carb, target: dietTarget.carb, color: '#4d8dff' },
-    { key: 'fat', label: '脂肪', value: todayTotals.fat, target: dietTarget.fat, color: '#fbbf24' }
-  ];
-  const dietMeals = [
-    ...MEAL_KEYS.map((meal) => ({
-      key: meal as string,
-      label: MEAL_LABELS[meal],
-      kcal: Math.round(mealTotals(todayDiet?.meals?.[meal] ?? []).kcal),
-      meal
-    })),
-    {
-      key: 'snack',
-      label: '加餐',
-      kcal: Math.round(
-        SNACK_KEYS.reduce((sum, key) => sum + mealTotals(todayDiet?.meals?.[key] ?? []).kcal, 0)
-      ),
-      meal: null as MealKey | null
-    }
-  ];
-  /** 点某一餐 → 进单餐记录页；点「记一餐」→ 今天的饮食汇总 */
-  const openDietMeal = (meal: MealKey) => {
-    navigateTo({ url: `/subpackages/diet/meal/index?date=${todayKey}&meal=${meal}` });
-  };
-  const openDietRecord = () => {
-    navigateTo({ url: `/subpackages/diet/meal/index?date=${todayKey}&mode=day` });
-  };
-
   /** 左滑删除：同时只允许一张卡打开 */
   const [swipePlanId, setSwipePlanId] = useState<string | null>(null);
   const [swipeOffset, setSwipeOffset] = useState(0);
@@ -792,7 +713,7 @@ const HomePage: React.FC = () => {
         </>
       )}
 
-      {/* 训练 / 饮食 两套内容：默认训练，切饮食只换下面这一整块 */}
+      {/* 训练 / 热门计划 两套内容：默认训练 */}
       <View className={styles.homeTabs}>
         <View
           className={classnames(styles.homeTab, homeTab === 'training' && styles.homeTabOn)}
@@ -808,16 +729,16 @@ const HomePage: React.FC = () => {
           </Text>
         </View>
         <View
-          className={classnames(styles.homeTab, homeTab === 'diet' && styles.homeTabOn)}
-          onClick={() => setHomeTab('diet')}
+          className={classnames(styles.homeTab, homeTab === 'hot' && styles.homeTabOn)}
+          onClick={() => setHomeTab('hot')}
         >
           <Text
             className={classnames(
               styles.homeTabText,
-              homeTab === 'diet' && styles.homeTabTextOn
+              homeTab === 'hot' && styles.homeTabTextOn
             )}
           >
-            饮食
+            热门计划
           </Text>
         </View>
       </View>
@@ -847,6 +768,46 @@ const HomePage: React.FC = () => {
             </View>
           )}
 
+          {draft ? (
+            <>
+              <View className={styles.sectionHeader}>
+                <Text className={styles.sectionTitle}>草稿</Text>
+                <Text className={styles.templateCount}>未完成计划</Text>
+              </View>
+              <View
+                className={styles.draftCard}
+                onClick={() => navigateTo({ url: '/pages/plan-edit/index' })}
+              >
+                <View className={styles.draftIcon}>
+                  <Text className={styles.draftIconText}>稿</Text>
+                </View>
+                <View className={styles.draftMain}>
+                  <Text className={styles.draftName}>
+                    {draft.name.trim() || '未命名计划'}
+                  </Text>
+                  <Text className={styles.draftMeta}>
+                    {draft.primaryMuscle
+                      ? MUSCLE_LABELS[draft.primaryMuscle]
+                      : '未选择部位'}
+                    {' · '}
+                    {draft.exercises.length} 个动作
+                  </Text>
+                  <Text className={styles.draftTime}>
+                    {draft.updatedAt
+                      ? `${dayjs(draft.updatedAt).format('M月D日 HH:mm')} 保存`
+                      : '尚未保存'}
+                  </Text>
+                </View>
+                <View className={styles.draftAction}>
+                  <Text className={styles.draftActionText}>继续编辑</Text>
+                  <Text className={styles.draftArrow}>›</Text>
+                </View>
+              </View>
+            </>
+          ) : null}
+        </>
+      ) : (
+        <>
           <View className={styles.sectionHeader}>
             <Text className={styles.sectionTitle}>热门计划</Text>
             <Text className={styles.templateCount}>10 套精选</Text>
@@ -854,133 +815,6 @@ const HomePage: React.FC = () => {
 
           <View className={styles.templateSection}>
             {FEATURED_PROGRAMS.map(renderProgramCard)}
-          </View>
-        </>
-      ) : (
-        <>
-          <View className={styles.sectionHeader}>
-            <Text className={styles.sectionTitle}>我的饮食计划</Text>
-          </View>
-
-          <View className={styles.dietCard} onClick={openDietRecord}>
-            <View className={styles.dietTop}>
-              <View className={styles.dietSide}>
-                <Text className={styles.dietSideLabel}>运动消耗</Text>
-                <Text className={styles.dietSideValue}>{Math.round(todayBurn)}</Text>
-                <Text className={styles.dietSideUnit}>kcal</Text>
-              </View>
-
-              <View className={styles.dietRing}>
-                <View className={classnames(styles.dietRingHalf, styles.dietRingHalfRight)}>
-                  <View
-                    className={styles.dietRingFillRight}
-                    style={{
-                      transform: `rotate(${dietRightDeg}deg)`,
-                      backgroundColor: energyColor
-                    }}
-                  />
-                </View>
-                <View className={classnames(styles.dietRingHalf, styles.dietRingHalfLeft)}>
-                  <View
-                    className={styles.dietRingFillLeft}
-                    style={{
-                      transform: `rotate(${dietLeftDeg}deg)`,
-                      backgroundColor: energyColor
-                    }}
-                  />
-                </View>
-                <View className={styles.dietRingHole}>
-                  <Text className={styles.dietRingLabel} style={{ color: energyColor }}>
-                    {energySurplus ? '热量盈余' : '热量亏空'}
-                  </Text>
-                  <Text className={styles.dietRingValue} style={{ color: energyColor }}>
-                    {energyText}
-                  </Text>
-                  <Text className={styles.dietRingSub}>基础消耗 {baseExpense} kcal</Text>
-                </View>
-              </View>
-
-              <View className={styles.dietSide}>
-                <Text className={styles.dietSideLabel}>饮食摄入</Text>
-                <Text className={styles.dietSideValue}>{Math.round(todayTotals.kcal)}</Text>
-                <Text className={styles.dietSideUnit}>kcal</Text>
-              </View>
-            </View>
-
-            <View className={styles.dietMacros}>
-              {dietMacros.map((item) => (
-                <View key={item.key} className={styles.dietMacroRow}>
-                  <Text className={styles.dietMacroLabel}>{item.label}</Text>
-                  <View className={styles.dietMacroTrack}>
-                    <View
-                      className={styles.dietMacroFill}
-                      style={{
-                        width: `${Math.min(
-                          100,
-                          item.target > 0 ? Math.round((item.value / item.target) * 100) : 0
-                        )}%`,
-                        backgroundColor: item.color
-                      }}
-                    />
-                  </View>
-                  <Text className={styles.dietMacroValue}>
-                    {Math.round(item.value)}
-                    <Text className={styles.dietMacroTarget}>/{item.target}g</Text>
-                  </Text>
-                </View>
-              ))}
-            </View>
-
-            <View className={styles.dietMeals}>
-              {dietMeals.map((item) => (
-                <View
-                  key={item.key}
-                  className={classnames(
-                    styles.dietMeal,
-                    item.kcal > 0 && styles.dietMealOn
-                  )}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    item.meal ? openDietMeal(item.meal) : openDietRecord();
-                  }}
-                >
-                  <Text className={styles.dietMealLabel}>{item.label}</Text>
-                  <Text className={styles.dietMealKcal}>{item.kcal > 0 ? item.kcal : '—'}</Text>
-                </View>
-              ))}
-            </View>
-
-            <View
-              className={styles.dietCta}
-              onClick={(event) => {
-                event.stopPropagation();
-                openDietRecord();
-              }}
-            >
-              <Text className={styles.dietCtaText}>记一餐</Text>
-            </View>
-          </View>
-
-          <View className={styles.sectionHeader}>
-            <Text className={styles.sectionTitle}>热门饮食</Text>
-          </View>
-
-          <View className={styles.hotDietRow}>
-            {HOT_DIETS.map((item) => (
-              <View key={item.id} className={styles.hotDietCard} onClick={openDietRecord}>
-                <Text className={styles.hotDietNote}>{item.note}</Text>
-                <Text className={styles.hotDietKcal}>
-                  {item.kcal}
-                  <Text className={styles.hotDietUnit}> kcal</Text>
-                </Text>
-                <View className={styles.hotDietFoot}>
-                  <Text className={styles.hotDietName}>{item.name}</Text>
-                  <View className={styles.hotDietArrow}>
-                    <Text className={styles.hotDietArrowIcon}>→</Text>
-                  </View>
-                </View>
-              </View>
-            ))}
           </View>
         </>
       )}
