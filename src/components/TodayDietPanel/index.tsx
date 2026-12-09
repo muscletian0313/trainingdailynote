@@ -109,7 +109,7 @@ const TodayDietPanel: React.FC = () => {
   return (
     <View className={styles.section}>
       <View className={styles.sectionHeader}>
-        <Text className={styles.sectionTitle}>今日饮食</Text>
+        <Text className={styles.sectionTitle}>今天吃了什么</Text>
         <Text
           className={styles.sectionLink}
           onClick={() => navigateTo({ url: '/subpackages/diet/diet-target/index' })}

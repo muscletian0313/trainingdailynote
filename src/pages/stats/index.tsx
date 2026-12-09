@@ -1,6 +1,6 @@
 ﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿import React, { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView } from '@tarojs/components';
-import Taro from '@tarojs/taro';
+import Taro, { useDidShow } from '@tarojs/taro';
 import { navigateTo } from '@/utils/taro';
 import { loadJSON, saveJSON, STORAGE_KEYS } from '@/utils/storage';
 import dayjs from 'dayjs';
@@ -18,7 +18,7 @@ import MuscleTag from '@/components/MuscleTag';
 import TrainingCalendar from '@/components/TrainingCalendar';
 import BodyDataView from '@/components/BodyDataView';
 import PrTrendChart from '@/components/PrTrendChart';
-import TodayDietPanel from '@/components/TodayDietPanel';
+import RecentDietPanel from '@/components/RecentDietPanel';
 import CloseButton from '@/components/CloseButton';
 import ScrollLock from '@/components/ScrollLock';
 import { DEFAULT_DAILY_ACTIVITY, baseExpenseOf } from '@/utils/diet';
@@ -94,6 +94,13 @@ const StatsPage: React.FC = () => {
   const [prDraftIds, setPrDraftIds] = useState<string[]>([]);
   const [prFilterOpen, setPrFilterOpen] = useState(false);
   const [prMuscle, setPrMuscle] = useState<'all' | MuscleGroup>('all');
+
+  useDidShow(() => {
+    if (!Taro.getStorageSync('fitlog.openDietCalendar')) return;
+    Taro.removeStorageSync('fitlog.openDietCalendar');
+    setCalendarTab('diet');
+  });
+
   /** 弹层需要露出底部操作区；H5 的原生 TabBar 层级高于页面，打开时先隐藏 */
   useEffect(() => {
     if (!prFilterOpen) return;
@@ -242,11 +249,6 @@ const StatsPage: React.FC = () => {
     navigateTo({ url: `/pages/plan-detail/index?id=${plan.id}` });
   };
 
-  /** 点某餐 → 打开单餐页（独立页面，右滑返回日历） */
-  const openDietPicker = (date: string, meal: MealKey) => {
-    navigateTo({ url: `/subpackages/diet/meal/index?date=${date}&meal=${meal}` });
-  };
-
   /** 点日历饮食的某天 → 拉起 meal 页的单日汇总模式（独立页，左滑返回日历） */
   const openDietDay = (date: string) => {
     navigateTo({ url: `/subpackages/diet/meal/index?date=${date}&mode=day` });
@@ -276,7 +278,7 @@ const StatsPage: React.FC = () => {
       </View>
 
       {calendarTab === 'diet' ? (
-        <TodayDietPanel />
+        <RecentDietPanel baseExpense={baseExpense} onOpenDay={openDietDay} />
       ) : calendarTab === 'body' ? (
         <View className={styles.bodySection}>
           <View className={styles.sectionHeader}>

@@ -2,6 +2,77 @@
 
 .page {
   min-height: 100vh;
-  padding: $spacing-sm $page-padding calc(env(safe-area-inset-bottom) + 48rpx);
+  padding: $spacing-sm $page-padding calc(env(safe-area-inset-bottom) + 128rpx);
   background: $color-bg-page;
+}
+
+.pageHead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin: 8rpx 0 $spacing-md;
+}
+
+.eyebrow {
+  display: block;
+  font-size: 20rpx;
+  font-weight: 800;
+  letter-spacing: 3rpx;
+  color: $color-primary;
+}
+
+.pageTitle {
+  display: block;
+  margin-top: 3rpx;
+  font-size: $font-size-xl;
+  font-weight: 900;
+  letter-spacing: -1rpx;
+  color: $color-text-primary;
+}
+
+.headSide {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8rpx;
+}
+
+.dateText {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.historyLink {
+  font-size: $font-size-xs;
+  font-weight: $font-weight-semibold;
+  color: $color-primary;
+}
+
+.recordButton {
+  position: fixed;
+  right: $page-padding;
+  bottom: calc(env(safe-area-inset-bottom) + 24rpx);
+  z-index: 20;
+  height: 84rpx;
+  padding: 0 28rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  border: 1rpx solid #ffad78;
+  border-radius: $radius-button;
+  background: $color-primary;
+  box-shadow: 0 8rpx 0 $color-hard-shadow-primary;
+}
+
+.recordPlus {
+  font-size: 34rpx;
+  line-height: 1;
+  color: $color-text-inverse;
+}
+
+.recordText {
+  font-size: $font-size-sm;
+  font-weight: 900;
+  color: $color-text-inverse;
 }
