@@ -32,11 +32,12 @@ import { cloudFile } from '@/utils/cloudAsset';
 import { usePageTheme } from '@/hooks/usePageTheme';
 import { WORKOUT_TEMPLATES, templateArtOf } from '@/data/workoutTemplates';
 import { FEATURED_PROGRAMS, type WorkoutProgram } from '@/data/featuredPrograms';
-import { loadPlanDraft, type PlanDraft } from '@/utils/planDraft';
+import { clearPlanDraft, loadPlanDraft, type PlanDraft } from '@/utils/planDraft';
 import styles from './index.module.scss';
 
 /** 「没有计划」空卡片的背景壁画 */
 const EMPTY_BG = cloudFile('muscle/mural.jpg');
+const DRAFT_SWIPE_ID = '__plan_draft__';
 
 const HomePage: React.FC = () => {
   const themeClass = usePageTheme();
@@ -83,8 +84,10 @@ const HomePage: React.FC = () => {
   /** 删除按钮宽度（rpx），和 SCSS 里的 .swipeDelete 保持一致 */
   const SWIPE_WIDTH = 216;
   const [deletePlanTarget, setDeletePlanTarget] = useState<Plan | null>(null);
+  const [deleteDraftTarget, setDeleteDraftTarget] = useState<PlanDraft | null>(null);
   const [deleteSheetClosing, setDeleteSheetClosing] = useState(false);
   const [deletingPlanId, setDeletingPlanId] = useState<string | null>(null);
+  const [deletingDraft, setDeletingDraft] = useState(false);
   const deleteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
@@ -173,12 +176,20 @@ const HomePage: React.FC = () => {
     setDeletePlanTarget(plan);
   };
 
+  const handleDeleteDraft = (value: PlanDraft) => {
+    if (Date.now() < suppressTapUntilRef.current) return;
+    closeSwipe();
+    setDeleteSheetClosing(false);
+    setDeleteDraftTarget(value);
+  };
+
   const closeDeleteSheet = () => {
-    if (!deletePlanTarget || deleteSheetClosing) return;
+    if ((!deletePlanTarget && !deleteDraftTarget) || deleteSheetClosing) return;
     setDeleteSheetClosing(true);
     deleteTimerRef.current = setTimeout(() => {
       deleteTimerRef.current = null;
       setDeletePlanTarget(null);
+      setDeleteDraftTarget(null);
       setDeleteSheetClosing(false);
     }, 160);
   };
@@ -197,6 +208,23 @@ const HomePage: React.FC = () => {
         deleteSessionsByPlan(plan.id);
         if (useSessionStore.getState().active?.planId === plan.id) discardActive();
         setDeletingPlanId(null);
+      }, 240);
+    }, 160);
+  };
+
+  const confirmDeleteDraft = () => {
+    if (!deleteDraftTarget || deletingDraft || deleteSheetClosing) return;
+    setDeleteSheetClosing(true);
+    deleteTimerRef.current = setTimeout(() => {
+      setDeleteDraftTarget(null);
+      setDeleteSheetClosing(false);
+      setDeletingDraft(true);
+      deleteTimerRef.current = setTimeout(() => {
+        deleteTimerRef.current = null;
+        clearPlanDraft();
+        setDraft(null);
+        setDeletingDraft(false);
+        closeSwipe();
       }, 240);
     }, 160);
   };
@@ -633,21 +661,80 @@ const HomePage: React.FC = () => {
       0
     );
     const bgImage = muscleImageOf(muscles[0]);
+    const swipeOpen =
+      swipePlanId === DRAFT_SWIPE_ID && swipeOffset <= -SWIPE_WIDTH / 2;
 
     return (
       <View
         key="plan-draft"
-        className={classnames(styles.planCard, bgImage && styles.planCardWithImage)}
-        onClick={() => navigateTo({ url: '/pages/plan-edit/index' })}
+        className={classnames(
+          styles.swipeItem,
+          swipeDragging && styles.swipeItemDragging,
+          swipeOpen && styles.swipeItemOpen,
+          deletingDraft && styles.swipeItemRemoving
+        )}
       >
-        {bgImage ? (
-          <>
-            <Image className={styles.cardImage} src={bgImage} mode="aspectFill" />
-            <View className={styles.cardScrim} />
-          </>
-        ) : null}
+        <View
+          className={classnames(
+            styles.swipeDelete,
+            swipeOpen && styles.swipeDeleteOpen
+          )}
+          onTouchStart={(event) => event.stopPropagation()}
+          onClick={() => handleDeleteDraft(value)}
+        >
+          <View className={styles.swipeDeleteIcon}>
+            <View className={styles.swipeDeleteLid} />
+            <View className={styles.swipeDeleteBin}>
+              <View className={styles.swipeDeleteLine} />
+              <View className={styles.swipeDeleteLine} />
+            </View>
+          </View>
+          <Text className={styles.swipeDeleteText}>删除计划</Text>
+          <Text className={styles.swipeDeleteHint}>仅删除草稿</Text>
+        </View>
 
-        <View className={styles.planCardBody}>
+        <View
+          className={classnames(
+            styles.swipeContent,
+            swipeDragging && styles.swipeContentDragging
+          )}
+          style={
+            swipePlanId === DRAFT_SWIPE_ID
+              ? {
+                  transform: `translate3d(${(
+                    (swipeOffset * swipeViewportWidth) /
+                    750
+                  ).toFixed(3)}px, 0, 0)`
+                }
+              : undefined
+          }
+          onTouchStart={(event) => onSwipeStart(DRAFT_SWIPE_ID, event)}
+          onTouchMove={onSwipeMove}
+          onTouchEnd={onSwipeEnd}
+          onTouchCancel={onSwipeEnd}
+        >
+          <View
+            className={classnames(
+              styles.planCard,
+              bgImage && styles.planCardWithImage
+            )}
+            onClick={() => {
+              if (Date.now() < suppressTapUntilRef.current) return;
+              if (swipePlanId) {
+                closeSwipe();
+                return;
+              }
+              navigateTo({ url: '/pages/plan-edit/index' });
+            }}
+          >
+            {bgImage ? (
+              <>
+                <Image className={styles.cardImage} src={bgImage} mode="aspectFill" />
+                <View className={styles.cardScrim} />
+              </>
+            ) : null}
+
+            <View className={styles.planCardBody}>
           <View className={styles.planTop}>
             <Text className={styles.planDate}>
               {value.startDate
@@ -706,6 +793,8 @@ const HomePage: React.FC = () => {
               <Text className={styles.statValue}>—</Text>
               <Text className={styles.statLabel}>消耗</Text>
             </View>
+          </View>
+        </View>
           </View>
         </View>
       </View>
@@ -890,7 +979,7 @@ const HomePage: React.FC = () => {
         </>
       )}
 
-      {deletePlanTarget ? (
+      {deletePlanTarget || deleteDraftTarget ? (
         <View
           catchMove
           className={classnames(
@@ -913,7 +1002,9 @@ const HomePage: React.FC = () => {
               </View>
               <View className={styles.deleteSheetTitleWrap}>
                 <Text className={styles.deleteSheetTitle}>
-                  删除「{displayPlanName(deletePlanTarget)}」？
+                  {deletePlanTarget
+                    ? `删除「${displayPlanName(deletePlanTarget)}」？`
+                    : `删除草稿「${deleteDraftTarget?.name.trim() || '未命名计划'}」？`}
                 </Text>
                 <Text className={styles.deleteSheetSub}>这个操作不可直接恢复</Text>
               </View>
@@ -921,16 +1012,18 @@ const HomePage: React.FC = () => {
 
             <View className={styles.deleteWarning}>
               <Text className={styles.deleteWarningText}>
-                {deleteRecordCount || deleteAffectsActive
-                  ? [
-                      deleteRecordCount
-                        ? `将同时删除该计划的 ${deleteRecordCount} 条训练记录`
-                        : '',
-                      deleteAffectsActive ? '正在进行的训练也会一并结束' : ''
-                    ]
-                      .filter(Boolean)
-                      .join('，')
-                  : '这个计划还没有训练记录，删除后将从我的计划中移除。'}
+                {deleteDraftTarget
+                  ? '仅删除这份未完成草稿，不会影响正式计划和训练记录。'
+                  : deleteRecordCount || deleteAffectsActive
+                    ? [
+                        deleteRecordCount
+                          ? `将同时删除该计划的 ${deleteRecordCount} 条训练记录`
+                          : '',
+                        deleteAffectsActive ? '正在进行的训练也会一并结束' : ''
+                      ]
+                        .filter(Boolean)
+                        .join('，')
+                    : '这个计划还没有训练记录，删除后将从我的计划中移除。'}
               </Text>
             </View>
 
@@ -938,8 +1031,13 @@ const HomePage: React.FC = () => {
               <View className={styles.deleteCancel} onClick={closeDeleteSheet}>
                 <Text className={styles.deleteCancelText}>先留着</Text>
               </View>
-              <View className={styles.deleteConfirm} onClick={confirmDeletePlan}>
-                <Text className={styles.deleteConfirmText}>删除计划</Text>
+              <View
+                className={styles.deleteConfirm}
+                onClick={deleteDraftTarget ? confirmDeleteDraft : confirmDeletePlan}
+              >
+                <Text className={styles.deleteConfirmText}>
+                  {deleteDraftTarget ? '删除草稿' : '删除计划'}
+                </Text>
               </View>
             </View>
           </View>
