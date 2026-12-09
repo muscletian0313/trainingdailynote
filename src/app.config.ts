@@ -1,6 +1,7 @@
 export default defineAppConfig({
   pages: [
     'pages/home/index',
+    'pages/diet/index',
     'pages/plans/index',
     'pages/exercises/index',
     'pages/stats/index',
@@ -42,6 +43,10 @@ export default defineAppConfig({
       network: 'all',
       packages: ['subpackages/diet']
     },
+    'pages/diet/index': {
+      network: 'all',
+      packages: ['subpackages/diet']
+    },
     'pages/stats/index': {
       network: 'all',
       packages: ['subpackages/diet']
@@ -67,6 +72,12 @@ export default defineAppConfig({
         text: '训练',
         iconPath: 'assets/tabbar/workout.png',
         selectedIconPath: 'assets/tabbar/workout-selected.png'
+      },
+      {
+        pagePath: 'pages/diet/index',
+        text: '饮食',
+        iconPath: 'assets/tabbar/diet.png',
+        selectedIconPath: 'assets/tabbar/diet-selected.png'
       },
       {
         pagePath: 'pages/exercises/index',

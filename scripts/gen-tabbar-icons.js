@@ -29,6 +29,14 @@ const ICONS = {
       <rect x="7.8" y="10.2" width="8.4" height="3.6" rx="1.8" />
     `
   },
+  diet: {
+    scale: 0.94,
+    body: `
+      <path d="M3.2 18.2h17.6v1.8H3.2z" />
+      <path d="M4.8 17.2c0-4.3 3.2-7.7 7.2-7.7s7.2 3.4 7.2 7.7H4.8z" />
+      <circle cx="12" cy="7.2" r="1.3" />
+    `
+  },
   exercise: {
     scale: 1,
     body: `

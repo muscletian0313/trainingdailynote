@@ -1,0 +1,7 @@
+@use '@/styles/variables.scss' as *;
+
+.page {
+  min-height: 100vh;
+  padding: $spacing-sm $page-padding calc(env(safe-area-inset-bottom) + 48rpx);
+  background: $color-bg-page;
+}
