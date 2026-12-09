@@ -18,7 +18,6 @@ import MuscleTag from '@/components/MuscleTag';
 import TrainingCalendar from '@/components/TrainingCalendar';
 import BodyDataView from '@/components/BodyDataView';
 import PrTrendChart from '@/components/PrTrendChart';
-import DietTargetSheet from '@/components/DietTargetSheet';
 import CloseButton from '@/components/CloseButton';
 import ScrollLock from '@/components/ScrollLock';
 import { findFood, foodIcon, foodPhotoThumb } from '@/data/foods';
@@ -106,9 +105,6 @@ const StatsPage: React.FC = () => {
   const [prDraftIds, setPrDraftIds] = useState<string[]>([]);
   const [prFilterOpen, setPrFilterOpen] = useState(false);
   const [prMuscle, setPrMuscle] = useState<'all' | MuscleGroup>('all');
-  /** 营养目标设置弹层 */
-  const [targetOpen, setTargetOpen] = useState(false);
-
   /** 弹层需要露出底部操作区；H5 的原生 TabBar 层级高于页面，打开时先隐藏 */
   useEffect(() => {
     if (!prFilterOpen) return;
@@ -345,7 +341,7 @@ const StatsPage: React.FC = () => {
   return (
     <View className={classnames(styles.page, themeClass)}>
       {/* 弹层打开时锁住页面滚动 */}
-      <ScrollLock lock={targetOpen || prFilterOpen} />
+      <ScrollLock lock={prFilterOpen} />
       <View className={styles.section}>
         <TrainingCalendar
           sessions={sessions}
@@ -365,7 +361,12 @@ const StatsPage: React.FC = () => {
           <View className={styles.section}>
             <View className={styles.sectionHeader}>
               <Text className={styles.sectionTitle}>今日饮食</Text>
-              <Text className={styles.sectionLink} onClick={() => setTargetOpen(true)}>
+              <Text
+                className={styles.sectionLink}
+                onClick={() =>
+                  navigateTo({ url: '/subpackages/diet/diet-target/index' })
+                }
+              >
                 设目标 ›
               </Text>
             </View>
@@ -923,14 +924,6 @@ const StatsPage: React.FC = () => {
         </View>
       ) : null}
 
-      <DietTargetSheet
-        visible={targetOpen}
-        carb={dietTarget.carb}
-        protein={dietTarget.protein}
-        fat={dietTarget.fat}
-        dailyActivity={customTarget?.dailyActivity ?? DEFAULT_DAILY_ACTIVITY}
-        onClose={() => setTargetOpen(false)}
-      />
     </View>
   );
 };

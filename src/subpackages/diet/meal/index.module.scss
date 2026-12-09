@@ -13,6 +13,7 @@
 }
 
 .pageHead {
+  position: relative;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -20,6 +21,10 @@
 }
 
 .pageBack {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
   width: 56rpx;
   height: 56rpx;
   line-height: 52rpx;
@@ -30,6 +35,8 @@
 
 .pageTitle {
   flex: 1;
+  width: 100%;
+  padding: 0 142rpx;
   text-align: center;
   font-size: $font-size-lg;
   font-weight: 800;
@@ -38,8 +45,66 @@
 }
 
 .pageHeadSpace {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
   width: 56rpx;
+  height: 56rpx;
   flex-shrink: 0;
+}
+
+.copyAction {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  height: 64rpx;
+  padding: 0 14rpx;
+  border: 1px solid rgba(255, 107, 44, 0.28);
+  border-radius: $radius-sm;
+  background: rgba(255, 107, 44, 0.08);
+}
+
+.copyAction:active {
+  background: rgba(255, 107, 44, 0.16);
+}
+
+.copyActionText {
+  font-size: 22rpx;
+  font-weight: $font-weight-semibold;
+  color: $color-primary;
+}
+
+.copyGlyph {
+  position: relative;
+  width: 24rpx;
+  height: 26rpx;
+}
+
+.copyGlyphBack,
+.copyGlyphFront {
+  position: absolute;
+  width: 15rpx;
+  height: 17rpx;
+  border: 2rpx solid $color-primary;
+  border-radius: 2rpx;
+}
+
+.copyGlyphBack {
+  top: 0;
+  right: 0;
+  opacity: 0.55;
+}
+
+.copyGlyphFront {
+  left: 0;
+  bottom: 0;
+  background: $color-bg-page;
 }
 
 .pageBody {
@@ -352,4 +417,190 @@
   font-size: $font-size-md;
   font-weight: $font-weight-semibold;
   color: $color-text-inverse;
+}
+
+/* ============ 整日复制记录抽屉 ============ */
+.copyOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(0, 0, 0, 0.58);
+  animation: copyMaskIn 180ms ease-out both;
+}
+
+.copyDrawer {
+  width: 100%;
+  max-height: 74vh;
+  padding: 12rpx $page-padding calc(env(safe-area-inset-bottom) + #{$spacing-lg});
+  border-top: $border-hard solid $color-border;
+  border-radius: $radius-lg $radius-lg 0 0;
+  background: $color-bg-elevated;
+  box-shadow: 0 -12rpx 36rpx rgba(0, 0, 0, 0.34);
+  animation: copyDrawerIn 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.copyHandle {
+  width: 72rpx;
+  height: 6rpx;
+  margin: 0 auto $spacing-md;
+  border-radius: $radius-round;
+  background: $color-border;
+}
+
+.copyHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: $spacing-md;
+}
+
+.copyHeading {
+  flex: 1;
+  min-width: 0;
+}
+
+.copyTitle {
+  display: block;
+  font-size: $font-size-lg;
+  font-weight: $font-weight-bold;
+  color: $color-text-primary;
+}
+
+.copySubtitle {
+  display: block;
+  margin-top: 6rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.copyNote {
+  display: block;
+  margin-top: $spacing-md;
+  padding: 14rpx $spacing-sm;
+  border-left: 4rpx solid rgba(255, 107, 44, 0.64);
+  background: rgba(255, 107, 44, 0.07);
+  font-size: 21rpx;
+  line-height: 1.5;
+  color: $color-text-secondary;
+}
+
+.copyList {
+  max-height: 50vh;
+  margin-top: $spacing-sm;
+}
+
+.copySource {
+  display: flex;
+  align-items: center;
+  min-height: 112rpx;
+  padding: $spacing-sm 0;
+  border-bottom: 1px solid $color-divider;
+}
+
+.copySource:active {
+  opacity: 0.78;
+}
+
+.copyDateBadge {
+  width: 82rpx;
+  height: 82rpx;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid $color-border;
+  border-radius: $radius-sm;
+  background: $color-bg-card;
+}
+
+.copyDateDay {
+  font-size: 32rpx;
+  font-weight: $font-weight-bold;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: $color-text-primary;
+}
+
+.copyDateMonth {
+  margin-top: 5rpx;
+  font-size: 18rpx;
+  color: $color-text-tertiary;
+}
+
+.copySourceMain {
+  flex: 1;
+  min-width: 0;
+  margin-left: $spacing-sm;
+}
+
+.copySourceDate {
+  display: block;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.copySourceMeta {
+  display: block;
+  margin-top: 7rpx;
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.copySourceAction {
+  height: 56rpx;
+  padding: 0 18rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 107, 44, 0.34);
+  border-radius: $radius-sm;
+  background: rgba(255, 107, 44, 0.1);
+}
+
+.copySourceActionText {
+  font-size: $font-size-xs;
+  font-weight: $font-weight-semibold;
+  color: $color-primary;
+}
+
+.copyEmpty {
+  padding: 64rpx $spacing-lg 48rpx;
+  text-align: center;
+}
+
+.copyEmptyTitle {
+  display: block;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-secondary;
+}
+
+.copyEmptyText {
+  display: block;
+  margin-top: $spacing-sm;
+  font-size: $font-size-xs;
+  line-height: 1.7;
+  color: $color-text-tertiary;
+}
+
+@keyframes copyMaskIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes copyDrawerIn {
+  from {
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
 }

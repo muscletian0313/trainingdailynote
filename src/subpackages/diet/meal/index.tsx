@@ -10,6 +10,7 @@ import { useDietStore } from '@/store/useDietStore';
 import { dayTotals, mealTotals } from '@/utils/diet';
 import { navigateTo, showToast } from '@/utils/taro';
 import { usePageTheme } from '@/hooks/usePageTheme';
+import CloseButton from '@/components/CloseButton';
 import styles from './index.module.scss';
 
 /** 展示图：自定义拍照 > 预置实拍图；都没有就走图标 */
@@ -18,6 +19,7 @@ function photoOf(food: FoodItem): string {
 }
 
 const FOOD_SWIPE_WIDTH = 136;
+const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
 interface DietEntryRowProps {
   entry: DietEntry;
@@ -134,6 +136,7 @@ const MealPage: React.FC = () => {
   const days = useDietStore((state) => state.days);
   const removeEntry = useDietStore((state) => state.removeEntry);
   const saveMealTemplate = useDietStore((state) => state.saveMealTemplate);
+  const copyDay = useDietStore((state) => state.copyDay);
 
   const diet = days[date];
   const dateLabel = dayjs(date).format('M月D日');
@@ -145,6 +148,7 @@ const MealPage: React.FC = () => {
   /** 单日页数据 */
   const daySum = useMemo(() => dayTotals(diet), [diet]);
   const [snackOpen, setSnackOpen] = useState(true);
+  const [copyOpen, setCopyOpen] = useState(false);
   const [swipeEntryId, setSwipeEntryId] = useState<string | null>(null);
   const [swipeOffset, setSwipeOffset] = useState(0);
   const [swipeDragging, setSwipeDragging] = useState(false);
@@ -163,6 +167,30 @@ const MealPage: React.FC = () => {
   } | null>(null);
   const suppressTapUntilRef = useRef(0);
   const swipeOffsetPx = (swipeOffset * swipeViewportWidth) / 750;
+
+  const targetEntryCount = useMemo(
+    () =>
+      diet
+        ? Object.values(diet.meals).reduce((count, entries) => count + entries.length, 0)
+        : 0,
+    [diet]
+  );
+  const copySources = useMemo(
+    () =>
+      Object.values(days)
+        .filter((item) => item.date !== date)
+        .map((item) => ({
+          day: item,
+          entryCount: Object.values(item.meals).reduce(
+            (count, entries) => count + entries.length,
+            0
+          ),
+          kcal: dayTotals(item).kcal
+        }))
+        .filter((item) => item.entryCount > 0)
+        .sort((a, b) => b.day.date.localeCompare(a.day.date)),
+    [date, days]
+  );
 
   /** 圆环：单餐/单日分别算 */
   const carbKcal = (isDayMode ? daySum.carb : mealSum.carb) * 4;
@@ -297,6 +325,43 @@ const MealPage: React.FC = () => {
     if (template) showToast({ title: '已存为套餐', icon: 'none' });
   };
 
+  const openCopySheet = () => {
+    closeFoodSwipe();
+    setCopyOpen(true);
+  };
+
+  const handleCopySource = (sourceDate: string) => {
+    const source = days[sourceDate];
+    if (!source) return;
+    const entryCount = Object.values(source.meals).reduce(
+      (count, entries) => count + entries.length,
+      0
+    );
+    const finish = (mode: 'append' | 'replace') => {
+      copyDay(sourceDate, date, mode);
+      setCopyOpen(false);
+      showToast({ title: `已复制 ${entryCount} 条记录`, icon: 'none' });
+    };
+
+    if (targetEntryCount === 0) {
+      finish('append');
+      return;
+    }
+
+    Taro.showModal({
+      title: '当前日期已有记录',
+      content: '选择“保留并追加”会保留现有食物；选择“清空复制”会用来源日期替换当前饮食。',
+      confirmText: '清空复制',
+      cancelText: '保留并追加',
+      confirmColor: '#ff6b2c',
+      cancelColor: '#8b8b95',
+      success: (result) => {
+        if (result.confirm) finish('replace');
+        if (result.cancel) finish('append');
+      }
+    });
+  };
+
   const title = isDayMode ? `${dateLabel}饮食` : `${dateLabel} ${MEAL_LABELS[meal]}`;
 
   return (
@@ -312,7 +377,17 @@ const MealPage: React.FC = () => {
           ‹
         </Text>
         <Text className={styles.pageTitle}>{title}</Text>
-        <View className={styles.pageHeadSpace} />
+        {isDayMode ? (
+          <View className={styles.copyAction} onClick={openCopySheet}>
+            <View className={styles.copyGlyph}>
+              <View className={styles.copyGlyphBack} />
+              <View className={styles.copyGlyphFront} />
+            </View>
+            <Text className={styles.copyActionText}>复制记录</Text>
+          </View>
+        ) : (
+          <View className={styles.pageHeadSpace} />
+        )}
       </View>
 
       <ScrollView scrollY className={styles.pageBody}>
@@ -500,6 +575,72 @@ const MealPage: React.FC = () => {
           </View>
         </View>
       )}
+
+      {isDayMode && copyOpen ? (
+        <View
+          className={styles.copyOverlay}
+          onTouchStart={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation();
+            setCopyOpen(false);
+          }}
+        >
+          <View
+            className={styles.copyDrawer}
+            onTouchStart={(event) => event.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <View className={styles.copyHandle} />
+            <View className={styles.copyHead}>
+              <View className={styles.copyHeading}>
+                <Text className={styles.copyTitle}>复制饮食记录</Text>
+                <Text className={styles.copySubtitle}>选择一天，复制到 {dateLabel}</Text>
+              </View>
+              <CloseButton onClick={() => setCopyOpen(false)} />
+            </View>
+            <Text className={styles.copyNote}>
+              复制会生成新的饮食记录，来源日期不会被修改。
+            </Text>
+            {copySources.length ? (
+              <ScrollView scrollY className={styles.copyList}>
+                {copySources.map((item) => {
+                  const sourceDay = dayjs(item.day.date);
+                  return (
+                    <View
+                      key={item.day.date}
+                      className={styles.copySource}
+                      onClick={() => handleCopySource(item.day.date)}
+                    >
+                      <View className={styles.copyDateBadge}>
+                        <Text className={styles.copyDateDay}>{sourceDay.format('DD')}</Text>
+                        <Text className={styles.copyDateMonth}>{sourceDay.format('M月')}</Text>
+                      </View>
+                      <View className={styles.copySourceMain}>
+                        <Text className={styles.copySourceDate}>
+                          {sourceDay.format('M月D日')} · {WEEKDAYS[sourceDay.day()]}
+                        </Text>
+                        <Text className={styles.copySourceMeta}>
+                          {item.entryCount} 项 · {Math.round(item.kcal)} 千卡
+                        </Text>
+                      </View>
+                      <View className={styles.copySourceAction}>
+                        <Text className={styles.copySourceActionText}>复制</Text>
+                      </View>
+                    </View>
+                  );
+                })}
+              </ScrollView>
+            ) : (
+              <View className={styles.copyEmpty}>
+                <Text className={styles.copyEmptyTitle}>还没有可复制的记录</Text>
+                <Text className={styles.copyEmptyText}>
+                  先在其他日期记录一餐，之后就能在这里整日复用。
+                </Text>
+              </View>
+            )}
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 };

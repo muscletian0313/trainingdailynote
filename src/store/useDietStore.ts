@@ -33,6 +33,7 @@ interface DietState {
   removeEntry: (date: string, meal: MealKey, entryId: string) => void;
   /** 把前一天的记录复制到这一天（追加） */
   copyYesterday: (date: string) => void;
+  copyDay: (sourceDate: string, targetDate: string, mode: 'append' | 'replace') => void;
   clearDiet: () => void;
 }
 
@@ -162,6 +163,25 @@ export const useDietStore = create<DietState>((set, get) => ({
       meals[meal] = [...meals[meal], ...copied];
     });
     days[date] = { ...day, meals, updatedAt: Date.now() };
+    saveJSON(STORAGE_KEYS.dietDays, days);
+    set({ days });
+  },
+
+  copyDay: (sourceDate, targetDate, mode) => {
+    if (sourceDate === targetDate) return;
+    const days = { ...get().days };
+    const source = days[sourceDate];
+    if (!source) return;
+    const target = readDay(days, targetDate);
+    const meals =
+      mode === 'replace'
+        ? emptyMeals()
+        : ({ ...target.meals } as Record<MealKey, DietEntry[]>);
+    (Object.keys(source.meals) as MealKey[]).forEach((meal) => {
+      const copied = source.meals[meal].map((item) => ({ ...item, id: uid('diet') }));
+      meals[meal] = [...(meals[meal] ?? []), ...copied];
+    });
+    days[targetDate] = { ...target, meals, updatedAt: Date.now() };
     saveJSON(STORAGE_KEYS.dietDays, days);
     set({ days });
   },

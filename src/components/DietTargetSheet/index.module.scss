@@ -13,16 +13,6 @@
   padding: calc(env(safe-area-inset-top) + #{$spacing-lg}) $page-padding
     calc(env(safe-area-inset-bottom) + 24rpx);
   background: $color-bg-elevated;
-  animation: slideDown 0.24s ease;
-}
-
-@keyframes slideDown {
-  from {
-    transform: translateY(-100%);
-  }
-  to {
-    transform: translateY(0);
-  }
 }
 
 .head {

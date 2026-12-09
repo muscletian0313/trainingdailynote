@@ -12,7 +12,13 @@ export default defineAppConfig({
   subPackages: [
     {
       root: 'subpackages/diet',
-      pages: ['meal/index', 'food-picker/index', 'diet-day/index', 'day-plans/index']
+      pages: [
+        'meal/index',
+        'food-picker/index',
+        'diet-day/index',
+        'day-plans/index',
+        'diet-target/index'
+      ]
     },
     {
       // 模板详情页主包放不下（含热身 / 动作缩略图），单开一个小分包
