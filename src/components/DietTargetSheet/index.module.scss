@@ -1,13 +1,10 @@
 @use '@/styles/variables.scss' as *;
 
-/* 全屏页：从上方滑下盖住整屏，键盘从下方弹出也不影响页面任何元素位移 */
+/* 独立目标页：使用原生页面流布局，避免固定层与路由转场同时产生位移 */
 .overlay {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 1000;
+  position: relative;
+  width: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
   padding: calc(env(safe-area-inset-top) + #{$spacing-lg}) $page-padding
